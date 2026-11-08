@@ -1,7 +1,7 @@
 ---
 name: commit
 description: >-
-  変更をステージして Conventional Commits 形式（scope なし）でコミットする。ステージング (対象ファイルを 1 つずつ明示指定)、コミットメッセージ生成、type 自動判定、Commit-Model トレイラー付与に使用。「コミットして」「commit」「変更をコミット」「コミットメッセージ」で起動する。push は依頼されない限り行わない。
+  変更をステージして Conventional Commits 形式（scope なし、subject は日本語）でコミットする。ステージング (対象ファイルを 1 つずつ明示指定)、コミットメッセージ生成、type 自動判定、Commit-Model トレイラー付与に使用。「コミットして」「commit」「変更をコミット」「コミットメッセージ」で起動する。push は依頼されない限り行わない。
 ---
 
 # Commit Skill
@@ -32,6 +32,11 @@ description: >-
 - `build | chore | ci | docs | feat | fix | perf | refactor | revert | style | test` のいずれか
 - 判定は `references/type-criteria.md` を参照
 
+### subject は日本語で書く (必須)
+- `type:` は英語のまま、その後の subject を日本語で書く
+- 例: `fix: ログイン時のタイムアウトを解消する`、`feat: THIRD_PARTY_NOTICES.txt の自動生成を追加`
+- コードの識別子・ファイル名・ツール名・定着したカタカナ語は、そのまま書いて直訳しない
+
 ## 実行手順
 1. `git status --short` と `git diff --staged` を取得
    (ステージングセクションに従い、対象ファイルのみステージ済みであること)
@@ -44,7 +49,7 @@ description: >-
      (例: `DeepSeek V4.1 Flash Free` → `Commit-Model: DeepSeek V4.1 Flash`)
    - `-m` を2回指定すると git が間に空行を挿入し、2個目がトレイラーになる:
      ```
-     git commit -m "fix: resolve login timeout" -m "Commit-Model: DeepSeek V4.1 Flash"
+     git commit -m "fix: ログイン時のタイムアウトを解消する" -m "Commit-Model: DeepSeek V4.1 Flash"
      ```
 
 ## Gotchas

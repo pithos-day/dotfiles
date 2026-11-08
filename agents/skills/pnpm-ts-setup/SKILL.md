@@ -30,11 +30,11 @@ description: >-
 
 | # | 段階 | 主なファイル | 検証 | コミット例 |
 |---|------|--------------|------|------------|
-| 1 | 雛形 | フレームワークのファイル一式、`package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml` | `pnpm build` | `feat: add Astro Starlight site scaffold` |
-| 2 | Biome | `biome.json`、`lint` / `lint:fix` スクリプト | `pnpm lint` | `chore: add Biome for linting and formatting` |
-| 3 | husky + lint-staged | `.husky/pre-commit`、`prepare` スクリプト、`lint-staged` 設定 | コミット時に hook が通ること | `chore: add husky and lint-staged pre-commit hook` |
-| 4 | knip | `knip.json`、`knip` スクリプト | `pnpm knip` | `chore: add knip to detect unused files and dependencies` |
-| 5 | 型チェック | `check` スクリプト、`typescript` など | `pnpm check`（または `tsc --noEmit`） | `chore: add astro check for type checking` |
+| 1 | 雛形 | フレームワークのファイル一式、`package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml` | `pnpm build` | `feat: Astro Starlight の雛形を追加` |
+| 2 | Biome | `biome.json`、`lint` / `lint:fix` スクリプト | `pnpm lint` | `chore: lint と format 用に Biome を導入` |
+| 3 | husky + lint-staged | `.husky/pre-commit`、`prepare` スクリプト、`lint-staged` 設定 | コミット時に hook が通ること | `chore: husky と lint-staged で pre-commit hook を追加` |
+| 4 | knip | `knip.json`、`knip` スクリプト | `pnpm knip` | `chore: 未使用のファイルと依存を検出する knip を導入` |
+| 5 | 型チェック | `check` スクリプト、`typescript` など | `pnpm check`（または `tsc --noEmit`） | `chore: 型チェック用に astro check を追加` |
 
 最後に全部のチェック（`check` / `lint` / `knip` / `build`）を流し、`git status --short` がクリーンであることを確認する。
 
