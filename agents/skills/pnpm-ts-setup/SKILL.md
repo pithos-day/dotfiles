@@ -1,0 +1,91 @@
+---
+name: pnpm-ts-setup
+description: >-
+  pnpm + TypeScript のプロジェクトを新しく作り、開発ツール（Biome / husky + lint-staged / knip / 型チェック）を入れながら、段階ごとにコミットする時に使用する。Astro / Starlight などの雛形の展開、既存リポジトリの設定に合わせたツール設定、段階ごとの検証とコミットまでを行う。「環境構築して」「プロジェクトを作って」「pnpm で始めたい」「Astro / Starlight で作りたい」「eslint や husky を入れて」「開発環境を整えて」で起動する。既存プロジェクトへの機能追加、依存の更新だけの依頼には使用しない。
+---
+
+# pnpm + TypeScript 環境構築
+
+## 原則
+
+1. **段階ごとにコミットする。** 1段階を入れて検証が通るたびに、`commit` スキルでコミットする。最後にまとめてコミットしない。
+2. **各コミットの時点で、その段階までのツールが動く状態にする。** 後の段階の設定を先に入れない（特に husky の hook）。
+3. **参照するリポジトリがあれば、その設定に合わせる。** ユーザーが「../xxx みたいに」と言ったら、そのリポジトリの `package.json`・設定ファイル・`.husky/`・`pnpm-workspace.yaml` を先に読む。
+4. **ツール名は思い込まずに確認する。** 「eslint を入れて」と言われても、参照先が Biome なら Biome で揃えて、そのことを報告で明示する。
+
+## Step 1: 事前確認
+
+- 作業ディレクトリの `git status --short`、ブランチ、`git remote -v` を確認する
+- `node -v` と `pnpm -v` を確認する
+- 参照リポジトリがあれば設定を読み、次を控える
+  - lint / format ツール（Biome か ESLint + Prettier か）とその設定
+  - `packageManager` / `devEngines` / `engines`
+  - `pnpm-workspace.yaml` の `allowBuilds` などのポリシー
+  - lint-staged の対象拡張子と `.husky/pre-commit` の中身
+  - `.gitignore`、`tsconfig.json` の `paths`
+
+## Step 2: 段階ごとに構築してコミットする
+
+各段階で「入れる → 検証 → コミット」を行う。標準の順番は次のとおり。
+
+| # | 段階 | 主なファイル | 検証 | コミット例 |
+|---|------|--------------|------|------------|
+| 1 | 雛形 | フレームワークのファイル一式、`package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml` | `pnpm build` | `feat: add Astro Starlight site scaffold` |
+| 2 | Biome | `biome.json`、`lint` / `lint:fix` スクリプト | `pnpm lint` | `chore: add Biome for linting and formatting` |
+| 3 | husky + lint-staged | `.husky/pre-commit`、`prepare` スクリプト、`lint-staged` 設定 | コミット時に hook が通ること | `chore: add husky and lint-staged pre-commit hook` |
+| 4 | knip | `knip.json`、`knip` スクリプト | `pnpm knip` | `chore: add knip to detect unused files and dependencies` |
+| 5 | 型チェック | `check` スクリプト、`typescript` など | `pnpm check`（または `tsc --noEmit`） | `chore: add astro check for type checking` |
+
+最後に全部のチェック（`check` / `lint` / `knip` / `build`）を流し、`git status --short` がクリーンであることを確認する。
+
+### 1. 雛形
+
+- フレームワークの CLI は、空でないディレクトリだと対話が入ったり失敗したりする。スクラッチパッドで生成してからコピーする
+  - 例: `pnpm create astro@latest <name> --template starlight --no-install --no-git --skip-houston -y`
+- 雛形の `README.md`、`.vscode/`、サンプル画像など不要なものは消す。言語設定やサイト名はこの段階で合わせる
+- `package.json` に `description` / `author` / `license` / `repository` / `engines` / `packageManager` を参照リポジトリに合わせて書く
+- `pnpm-workspace.yaml` の `allowBuilds` に、ビルドスクリプトが必要なパッケージ（`esbuild`、`sharp` など）を書いてから `pnpm install` する
+- **この段階では `prepare: husky` を書かない。** 書くと `pnpm install` のたびに `core.hooksPath` が設定され、lint-staged がまだない状態で hook が動いてコミットが失敗する
+
+### 2. Biome
+
+- 参照リポジトリの `biome.json` をベースにし、`$schema` のバージョンをインストールしたものに合わせる
+- `vcs.useIgnoreFile: true` で `.gitignore` の内容を除外対象にする
+- `.astro` などのテンプレートファイルでは、未使用の import / 変数の警告を override でオフにする（frontmatter で使っていても検出されない）
+- Biome は YAML も整形する。`pnpm lint:fix` を流してからコミットする
+- `public/` の SVG は `noSvgWithoutTitle` に引っかかる。`<title>` を足すか、対象外にする
+
+### 3. husky + lint-staged
+
+- `pnpm add -D husky lint-staged` のあと、`prepare: husky` を追加して `pnpm prepare` を実行する
+- `.husky/pre-commit` は `pnpm lint-staged` の1行にする
+- lint-staged の対象には、Biome が扱う拡張子をすべて入れる（`js,jsx,ts,tsx,mjs,json,jsonc,astro,css,yaml,yml`）。コマンドは `biome check --write --no-errors-on-unmatched`
+- この段階のコミットから hook を通す。hook を通すためにコミットを分け直すことはあっても、`--no-verify` は使わない
+
+### 4. knip
+
+- 最初は `project` だけを書いて流し、出てきた設定のヒント（不要な `entry` や `ignoreDependencies`）に従って減らす
+- フレームワークのプラグインが entry を自動で見つけるので、手で entry を足すのは検出漏れがあった時だけにする
+
+### 5. 型チェック
+
+- Astro なら `@astrojs/check` と `typescript` を入れて `check: astro check` を追加する
+- 入れたあと `pnpm peers check` で peer dependency の不整合を確認し、合わないものはバージョンを下げる
+
+## Gotchas
+
+- **TypeScript 7 は `@astrojs/check` / Volar の peer 範囲外。** `pnpm add -D typescript@^6` で固定する
+- **`astro check` が `this.bridge.deleteEnv is not a function` で落ちる。** `@emnapi/runtime` 2.0 beta と `@emnapi/core` 1.x の組み合わせが原因。`pnpm-workspace.yaml` の `overrides` で `"@emnapi/runtime": ^1.11.3` に固定する。`astro check` は依存が読み込めないと「インストールしますか？」の対話で止まるので、`node -e "import('@astrojs/check')"` で直接読み込んでエラーを見る
+- **Starlight 0.39 以降は、`autogenerate` に `label` を付けたサイドバーグループが使えない。** `{ label, items: [{ autogenerate: { directory } }] }` と書く
+- **Starlight の sitemap は `site` がないと生成されない**（ビルドは通るが警告が出る）。公開 URL が決まっていなければ、報告で伝える
+- **pnpm は、lockfile とずれた状態でスクリプトを実行すると自動で install する。** チェック中に `node_modules` が変わることがある
+- **長時間止まるコマンドは `timeout` を付けて流す。** `astro check` の対話プロンプトや、前回の実行で残ったプロセスで止まることがある。`pkill -f` のパターンに自分のシェルのコマンドラインが一致すると、自分自身を殺すので注意する
+- **後からコミットを分け直す場合**は、段階ごとに `package.json` を作り直し、`pnpm install --lockfile-only` で lockfile を作り直してからステージする。最後に最終版を戻して `pnpm install --frozen-lockfile` で確認する
+
+## 報告
+
+- 段階ごとのコミット一覧（`git log --oneline`）
+- 参照リポジトリと違う点、依頼と違うツールを選んだ点とその理由
+- 入れた override やバージョン固定とその理由
+- 残っている警告と、ユーザーが決めること（公開 URL など）
+- push はしない
