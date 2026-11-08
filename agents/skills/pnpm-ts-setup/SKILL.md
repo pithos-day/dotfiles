@@ -1,7 +1,7 @@
 ---
 name: pnpm-ts-setup
 description: >-
-  pnpm + TypeScript のプロジェクトを新しく作り、開発ツール（Biome / husky + lint-staged / knip / 型チェック）を入れながら、段階ごとにコミットする時に使用する。Astro / Starlight などの雛形の展開、既存リポジトリの設定に合わせたツール設定、段階ごとの検証とコミットまでを行う。「環境構築して」「プロジェクトを作って」「pnpm で始めたい」「Astro / Starlight で作りたい」「eslint や husky を入れて」「開発環境を整えて」で起動する。既存プロジェクトへの機能追加、依存の更新だけの依頼には使用しない。
+  pnpm + TypeScript のプロジェクトを新しく作り、開発ツール（Biome / husky + lint-staged / knip / 型チェック / THIRD_PARTY_NOTICES.txt の生成）を入れながら、段階ごとにコミットする時に使用する。Astro / Starlight などの雛形の展開、既存リポジトリの設定に合わせたツール設定、段階ごとの検証とコミットまでを行う。「環境構築して」「プロジェクトを作って」「pnpm で始めたい」「Astro / Starlight で作りたい」「eslint や husky を入れて」「開発環境を整えて」で起動する。既存プロジェクトへの機能追加、依存の更新だけの依頼には使用しない。
 ---
 
 # pnpm + TypeScript 環境構築
@@ -23,6 +23,7 @@ description: >-
   - `pnpm-workspace.yaml` の `allowBuilds` などのポリシー
   - lint-staged の対象拡張子と `.husky/pre-commit` の中身
   - `.gitignore`、`tsconfig.json` の `paths`
+  - `scripts/generate-notices.ts` など THIRD_PARTY_NOTICES.txt の生成スクリプトと、それを呼ぶスクリプト・lint-staged・ビルド設定
 
 ## Step 2: 段階ごとに構築してコミットする
 
@@ -35,8 +36,9 @@ description: >-
 | 3 | husky + lint-staged | `.husky/pre-commit`、`prepare` スクリプト、`lint-staged` 設定 | コミット時に hook が通ること | `chore: husky と lint-staged で pre-commit hook を追加` |
 | 4 | knip | `knip.json`、`knip` スクリプト | `pnpm knip` | `chore: 未使用のファイルと依存を検出する knip を導入` |
 | 5 | 型チェック | `check` スクリプト、`typescript` など | `pnpm check`（または `tsc --noEmit`） | `chore: 型チェック用に astro check を追加` |
+| 6 | THIRD_PARTY_NOTICES.txt | `scripts/generate-notices.ts`、`scripts/notices.ts`、`THIRD_PARTY_NOTICES.txt`、`notices` / `notices:check` / `notices:audit` スクリプト | `pnpm notices:check` | `feat: THIRD_PARTY_NOTICES.txt の自動生成と配布物への同梱を追加` |
 
-最後に全部のチェック（`check` / `lint` / `knip` / `build`）を流し、`git status --short` がクリーンであることを確認する。
+最後に全部のチェック（`check` / `lint` / `knip` / `notices:check` / `build`）を流し、`git status --short` がクリーンであることを確認する。
 
 ### 1. 雛形
 
@@ -72,6 +74,26 @@ description: >-
 - Astro なら `@astrojs/check` と `typescript` を入れて `check: astro check` を追加する
 - 入れたあと `pnpm peers check` で peer dependency の不整合を確認し、合わないものはバージョンを下げる
 
+### 6. THIRD_PARTY_NOTICES.txt
+
+配布物に含まれる依存のライセンス全文を `THIRD_PARTY_NOTICES.txt` にまとめ、依存が変わるたびに再生成する。`../hsr-simulacrum`（Web アプリ）と `../hsr-damage-calculator-ts`（ライブラリ）の `scripts/` が手本なので、近い方をコピーしてから合わせる。
+
+- スクリプトの構成
+  - `scripts/notices.ts`: `pnpm licenses list --json` の結果から、ライセンス全文（`LICENSE` / `COPYING`）と `NOTICE` を集めて整形する。配布できるライセンス（MIT / ISC / BSD / Apache-2.0 など）の allowlist 外や、ライセンスファイルが見つからない依存があれば例外にする。ヘッダーのプロジェクト名は書き換える
+  - `scripts/generate-notices.ts`: 生成（引数なし）、`--check`（内容が最新か検証）、`--audit`（dev 依存も含めた一覧を表示）の3モード
+  - `scripts/vendored-notices.ts`: npm 依存以外で取り込んだ素材（移植したコードや派生データ）がある時だけ作る。出どころのコミットと `Usage` を書く
+- 収集するのは `--prod`（`dependencies` とその推移的依存）だけにする。devDependencies は配布されない。対象が 0 件だと pnpm は JSON ではなく案内文を出すので、空として扱う
+- `package.json` のスクリプト
+  - `notices: node scripts/generate-notices.ts`、`notices:check` は `--check`、`notices:audit` は `--audit` を付ける
+  - `build` の先頭で `pnpm notices` を流し、`check` に `pnpm notices:check` を足す
+- lint-staged に `"{package.json,pnpm-lock.yaml}": "node scripts/generate-notices.ts --check"` を足し、依存を変えたのに再生成し忘れたコミットを止める
+- 配布物に同梱する
+  - Vite / Astro などのアプリ: `generateBundle` で `LICENSE` と `THIRD_PARTY_NOTICES.txt` を `emitFile` する plugin を足す（hsr-simulacrum の `vite.config.ts` を参照）
+  - npm ライブラリ: `package.json` の `files` に `THIRD_PARTY_NOTICES.txt` を入れる
+- `.ts` を node で直接実行するので、`engines.node` を `>=22.18.0` 以上にし、`scripts` を含む tsconfig で `allowImportingTsExtensions` と `erasableSyntaxOnly` を有効にする
+- knip の `project` に `scripts/**/*.ts` を入れる。テストがあれば `notices.ts` の allowlist 判定と整形のテストも足す
+- 生成したファイルは手で直さない。ヘッダーにも「`pnpm notices` で生成する」と書く
+
 ## Gotchas
 
 - **TypeScript 7 は `@astrojs/check` / Volar の peer 範囲外。** `pnpm add -D typescript@^6` で固定する
@@ -85,6 +107,7 @@ description: >-
 ## 報告
 
 - 段階ごとのコミット一覧（`git log --oneline`）
+- THIRD_PARTY_NOTICES.txt に載った依存の数と、allowlist 外で手動確認が必要になった依存
 - 参照リポジトリと違う点、依頼と違うツールを選んだ点とその理由
 - 入れた override やバージョン固定とその理由
 - 残っている警告と、ユーザーが決めること（公開 URL など）
