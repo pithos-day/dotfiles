@@ -22,5 +22,3 @@ export PATH="/home/admin/.jdks/temurin-21.0.8/bin/:$PATH"
 export PATH="/home/admin/.local/bin:$PATH"
 export PATH="/home/admin/.cargo/bin:$PATH"
 
-# opencode
-export PATH=/home/admin/.opencode/bin:$PATH
