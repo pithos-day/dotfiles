@@ -32,7 +32,7 @@ vim.pack.add({
   { src = "https://github.com/nvim-mini/mini.pick" },
   { src = "https://github.com/folke/snacks.nvim" },
   { src = "https://github.com/navarasu/onedark.nvim" },
-  { src = "https://github.com/nvim-treesitter/nvim-treesitter", version = "master" },
+  { src = "https://github.com/nvim-treesitter/nvim-treesitter", version = "main" },
 });
 
 require("gitsigns").setup()
@@ -46,28 +46,30 @@ require("onedark").setup({
   transparent = true,
   style = "darker",
 })
-require("nvim-treesitter").setup({
-  ensure_installed = {
-    "lua",
-    "go",
-    "vim",
-    "vimdoc",
-    "query",
-    "java",
-    "html",
-    "scss",
-    "css",
-    "typescript",
-    "javascript",
-    "bash",
-    "json",
-    "yaml",
-    "markdown",
-    "markdown_inline",
-  },
-  auto_install = true,
-  highlight = { enable = true, additional_vim_regex_highlighting = false },
-  indent = { enable = true },
+require("nvim-treesitter").install({
+  "lua",
+  "go",
+  "vim",
+  "vimdoc",
+  "query",
+  "java",
+  "html",
+  "scss",
+  "css",
+  "typescript",
+  "javascript",
+  "bash",
+  "json",
+  "yaml",
+  "markdown",
+  "markdown_inline",
+})
+vim.api.nvim_create_autocmd("FileType", {
+  callback = function(ev)
+    if pcall(vim.treesitter.start, ev.buf) then
+      vim.bo[ev.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+    end
+  end,
 })
 
 vim.keymap.set("n", "grd", vim.lsp.buf.definition);
