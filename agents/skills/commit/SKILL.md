@@ -45,6 +45,9 @@ description: >-
    - フッター形式: `Commit-Model: <現行モデルの表示名>`
    - 例: `Commit-Model: DeepSeek V4.1 Flash`
    - 例: `Commit-Model: MiMo V2.6 Flash`
+   - 例: `Commit-Model: Claude Opus 5.5`
+   - モデル名はシリーズ名から書き、省略しない
+     (例: `Opus 5.5` → `Commit-Model: Claude Opus 5.5`)
    - モデル名に `Free` が含まれる場合（無料枠モデルなど）は `Free` を含めない
      (例: `DeepSeek V4.1 Flash Free` → `Commit-Model: DeepSeek V4.1 Flash`)
    - `-m` を2回指定すると git が間に空行を挿入し、2個目がトレイラーになる:
