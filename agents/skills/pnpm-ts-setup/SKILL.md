@@ -1,7 +1,7 @@
 ---
 name: pnpm-ts-setup
 description: >-
-  pnpm + TypeScript のプロジェクトを新しく作り、開発ツール（Biome / husky + lint-staged / knip / 型チェック / THIRD_PARTY_NOTICES.txt の生成）を入れながら、段階ごとにコミットする時に使用する。Astro / Starlight などの雛形の展開、既存リポジトリの設定に合わせたツール設定、段階ごとの検証とコミットまでを行う。「環境構築して」「プロジェクトを作って」「pnpm で始めたい」「Astro / Starlight で作りたい」「eslint や husky を入れて」「開発環境を整えて」で起動する。既存プロジェクトへの機能追加、依存の更新だけの依頼には使用しない。
+  pnpm + TypeScript のプロジェクトを新しく作り、開発ツール（Biome / husky + lint-staged / knip / 型チェック / 依存を同梱して配布する時は THIRD_PARTY_NOTICES.txt の生成）を入れながら、段階ごとにコミットする時に使用する。Astro / Starlight などの雛形の展開、既存リポジトリの設定に合わせたツール設定、段階ごとの検証とコミットまでを行う。「環境構築して」「プロジェクトを作って」「pnpm で始めたい」「Astro / Starlight で作りたい」「eslint や husky を入れて」「開発環境を整えて」で起動する。既存プロジェクトへの機能追加、依存の更新だけの依頼には使用しない。
 ---
 
 # pnpm + TypeScript 環境構築
@@ -36,9 +36,9 @@ description: >-
 | 3 | husky + lint-staged | `.husky/pre-commit`、`prepare` スクリプト、`lint-staged` 設定 | コミット時に hook が通ること | `chore: husky と lint-staged で pre-commit hook を追加` |
 | 4 | knip | `knip.json`、`knip` スクリプト | `pnpm knip` | `chore: 未使用のファイルと依存を検出する knip を導入` |
 | 5 | 型チェック | `check` スクリプト、`typescript` など | `pnpm check`（または `tsc --noEmit`） | `chore: 型チェック用に astro check を追加` |
-| 6 | THIRD_PARTY_NOTICES.txt | `scripts/generate-notices.ts`、`scripts/notices.ts`、`THIRD_PARTY_NOTICES.txt`、`notices` / `notices:check` / `notices:audit` スクリプト | `pnpm notices:check` | `feat: THIRD_PARTY_NOTICES.txt の自動生成と配布物への同梱を追加` |
+| 6 | THIRD_PARTY_NOTICES.txt（依存を同梱して配布する時だけ） | `scripts/generate-notices.ts`、`scripts/notices.ts`、`THIRD_PARTY_NOTICES.txt`、`notices` / `notices:check` / `notices:audit` スクリプト | `pnpm notices:check` | `feat: THIRD_PARTY_NOTICES.txt の自動生成と配布物への同梱を追加` |
 
-最後に全部のチェック（`check` / `lint` / `knip` / `notices:check` / `build`）を流し、`git status --short` がクリーンであることを確認する。
+最後に全部のチェック（`check` / `lint` / `knip` / `build`、段階 6 を入れたら `notices:check` も）を流し、`git status --short` がクリーンであることを確認する。
 
 ### 1. 雛形
 
@@ -78,6 +78,12 @@ description: >-
 
 配布物に含まれる依存のライセンス全文を `THIRD_PARTY_NOTICES.txt` にまとめ、依存が変わるたびに再生成する。
 
+**依存のコードを配布物に含める時だけ入れる。** MIT / ISC / BSD などがライセンス表示を求めるのは、そのコードを再配布する時なので、含めないなら要らない。生成スクリプトと検査を保守する手間だけが残る。
+
+- 入れる: Vite / Astro などでバンドルした成果物（Web サイト、配布するアプリ・CLI）を公開する、npm に公開するライブラリに依存のコードを同梱する、npm 依存以外のコードや素材を取り込んでいる
+- 入れない: `private: true` で手元やリポジトリ内で動かすだけのスクリプト、配布物がデータだけ、npm ライブラリで依存を `dependencies` として宣言するだけ（利用者側で install される）
+- 判断がつかなければユーザーに確認する。入れない時は、その理由を報告に書く
+
 - 手本
   1. 参照リポジトリに生成スクリプト（`scripts/generate-notices.ts` など）があれば、それをコピーしてから合わせる
   2. なければ、このスキルの `assets/scripts/notices.ts` と `assets/scripts/generate-notices.ts` を `scripts/` にコピーする。ヘッダーのプロジェクト名は `package.json` の `name` から取るので書き換えは要らない。`generate-notices.ts` 冒頭の説明は、ライブラリか Web アプリかに合わせて片方だけ残す
@@ -110,7 +116,7 @@ description: >-
 ## 報告
 
 - 段階ごとのコミット一覧（`git log --oneline`）
-- THIRD_PARTY_NOTICES.txt に載った依存の数と、allowlist 外で手動確認が必要になった依存
+- THIRD_PARTY_NOTICES.txt に載った依存の数と、allowlist 外で手動確認が必要になった依存（入れなかった時はその理由）
 - 参照リポジトリと違う点、依頼と違うツールを選んだ点とその理由
 - 入れた override やバージョン固定とその理由
 - 残っている警告と、ユーザーが決めること（公開 URL など）
