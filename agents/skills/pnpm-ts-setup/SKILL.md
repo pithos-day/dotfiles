@@ -76,19 +76,22 @@ description: >-
 
 ### 6. THIRD_PARTY_NOTICES.txt
 
-配布物に含まれる依存のライセンス全文を `THIRD_PARTY_NOTICES.txt` にまとめ、依存が変わるたびに再生成する。`../hsr-simulacrum`（Web アプリ）と `../hsr-damage-calculator-ts`（ライブラリ）の `scripts/` が手本なので、近い方をコピーしてから合わせる。
+配布物に含まれる依存のライセンス全文を `THIRD_PARTY_NOTICES.txt` にまとめ、依存が変わるたびに再生成する。
 
+- 手本
+  1. 参照リポジトリに生成スクリプト（`scripts/generate-notices.ts` など）があれば、それをコピーしてから合わせる
+  2. なければ、このスキルの `assets/scripts/notices.ts` と `assets/scripts/generate-notices.ts` を `scripts/` にコピーする。ヘッダーのプロジェクト名は `package.json` の `name` から取るので書き換えは要らない。`generate-notices.ts` 冒頭の説明は、ライブラリか Web アプリかに合わせて片方だけ残す
 - スクリプトの構成
-  - `scripts/notices.ts`: `pnpm licenses list --json` の結果から、ライセンス全文（`LICENSE` / `COPYING`）と `NOTICE` を集めて整形する。配布できるライセンス（MIT / ISC / BSD / Apache-2.0 など）の allowlist 外や、ライセンスファイルが見つからない依存があれば例外にする。ヘッダーのプロジェクト名は書き換える
+  - `scripts/notices.ts`: `pnpm licenses list --json` の結果から、ライセンス全文（`LICENSE` / `COPYING`）と `NOTICE` を集めて整形する。配布できるライセンス（MIT / ISC / BSD / Apache-2.0 など）の allowlist 外や、ライセンスファイルが見つからない依存があれば例外にする
   - `scripts/generate-notices.ts`: 生成（引数なし）、`--check`（内容が最新か検証）、`--audit`（dev 依存も含めた一覧を表示）の3モード
-  - `scripts/vendored-notices.ts`: npm 依存以外で取り込んだ素材（移植したコードや派生データ）がある時だけ作る。出どころのコミットと `Usage` を書く
+  - `scripts/vendored-notices.ts`: npm 依存以外で取り込んだ素材（移植したコードや派生データ）がある時だけ作る。`NoticeEntry[]` を返す関数にして、出どころのコミットと `usage`、ライセンス全文を書く。`generate-notices.ts` のコメントアウトしてある import と呼び出しを戻す
 - 収集するのは `--prod`（`dependencies` とその推移的依存）だけにする。devDependencies は配布されない。対象が 0 件だと pnpm は JSON ではなく案内文を出すので、空として扱う
 - `package.json` のスクリプト
   - `notices: node scripts/generate-notices.ts`、`notices:check` は `--check`、`notices:audit` は `--audit` を付ける
   - `build` の先頭で `pnpm notices` を流し、`check` に `pnpm notices:check` を足す
 - lint-staged に `"{package.json,pnpm-lock.yaml}": "node scripts/generate-notices.ts --check"` を足し、依存を変えたのに再生成し忘れたコミットを止める
 - 配布物に同梱する
-  - Vite / Astro などのアプリ: `generateBundle` で `LICENSE` と `THIRD_PARTY_NOTICES.txt` を `emitFile` する plugin を足す（hsr-simulacrum の `vite.config.ts` を参照）
+  - Vite / Astro などのアプリ: `generateBundle` で `LICENSE` と `THIRD_PARTY_NOTICES.txt` を `emitFile` する plugin を足す。`assets/emit-license-files.ts` をコピーして `plugins` に登録する
   - npm ライブラリ: `package.json` の `files` に `THIRD_PARTY_NOTICES.txt` を入れる
 - `.ts` を node で直接実行するので、`engines.node` を `>=22.18.0` 以上にし、`scripts` を含む tsconfig で `allowImportingTsExtensions` と `erasableSyntaxOnly` を有効にする
 - knip の `project` に `scripts/**/*.ts` を入れる。テストがあれば `notices.ts` の allowlist 判定と整形のテストも足す
