@@ -17,10 +17,10 @@
 	<name>画像としてコピー</name>
 	<submenu></submenu>
 	<unique-id>1776225751941462-1</unique-id>
-	<command>convert %f -strip -define png:color-type=6 png:- | wl-copy --type image/png</command>
+	<command>convert %f[0] -strip -define png:color-type=6 png:- | wl-copy --type image/png</command>
 	<description></description>
 	<range>*</range>
-	<patterns>*.png</patterns>
+	<patterns>*</patterns>
 	<image-files/>
 </action>
 </actions>
