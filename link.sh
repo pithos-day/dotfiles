@@ -21,6 +21,7 @@ link_file "bash/.bash_profile" "$HOME"
 
 link_file "foot" "$HOME/.config"
 link_file "nvim" "$HOME/.config"
+link_file "Thunar" "$HOME/.config"
 
 # link agent skills
 # ~/.agents/skills: opencode, codex など / ~/.claude/skills: claude code
