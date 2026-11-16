@@ -23,4 +23,20 @@
 	<patterns>*</patterns>
 	<image-files/>
 </action>
+<action>
+	<icon>edit-copy</icon>
+	<name>パスをコピー</name>
+	<submenu></submenu>
+	<unique-id>1794816000000000-1</unique-id>
+	<command>printf &apos;%s\n&apos; %F | wl-copy --trim-newline</command>
+	<description></description>
+	<range>*</range>
+	<patterns>*</patterns>
+	<directories/>
+	<audio-files/>
+	<image-files/>
+	<other-files/>
+	<text-files/>
+	<video-files/>
+</action>
 </actions>
