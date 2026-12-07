@@ -23,6 +23,9 @@ link_file "foot" "$HOME/.config"
 link_file "nvim" "$HOME/.config"
 link_file "Thunar" "$HOME/.config"
 
+mkdir -p "$HOME/.claude"
+link_file "claude/CLAUDE.md" "$HOME/.claude"
+
 # link agent skills
 # ~/.agents/skills: opencode, codex など / ~/.claude/skills: claude code
 
