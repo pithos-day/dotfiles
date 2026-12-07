@@ -39,4 +39,16 @@
 	<text-files/>
 	<video-files/>
 </action>
+<action>
+	<icon>image-x-generic</icon>
+	<name>pngに変換する</name>
+	<submenu></submenu>
+	<unique-id>1795939200000000-1</unique-id>
+	<command>sh -c &apos;for f; do magick &quot;$f[0]&quot; &quot;${f%.*}.png&quot;; done&apos; _ %F</command>
+	<description>HEIC/WebP画像を同じフォルダにPNGで書き出す</description>
+	<range>*</range>
+	<patterns>*.heic;*.HEIC;*.webp;*.WEBP</patterns>
+	<image-files/>
+	<other-files/>
+</action>
 </actions>
