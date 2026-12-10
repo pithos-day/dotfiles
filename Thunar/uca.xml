@@ -28,7 +28,7 @@
 	<name>パスをコピー</name>
 	<submenu></submenu>
 	<unique-id>1794816000000000-1</unique-id>
-	<command>printf &apos;%s\n&apos; %F | wl-copy --trim-newline</command>
+	<command>printf &apos;%%s\n&apos; %F | wl-copy --trim-newline</command>
 	<description></description>
 	<range>*</range>
 	<patterns>*</patterns>
