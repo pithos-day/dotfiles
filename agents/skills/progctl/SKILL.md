@@ -16,7 +16,7 @@ progctl は作業の進捗を `$XDG_RUNTIME_DIR/progctl/` に記録する CLI。
 
 ### 1. 総量と単位を決める
 - 複数ファイル: `--total <ファイル数> --unit files`。1 件終わるごとに `--inc 1` する（既定はこれ）
-- 1 つの大きなファイル: `--total <バイト数> --unit bytes`。総量は `curl -sIL <url>` の Content-Length で取る。取れなければ `--total` を省略し、分かった時点で `update --total N` する
+- 1 つの大きなファイル: `--total <バイト数> --unit bytes`。総量は Content-Length で取る。リダイレクトがあると値が複数出るので、最後の値を使う（`curl -sIL "$url" | tr -d '\r' | awk 'tolower($1)=="content-length:"{n=$2} END{print n}'`）。取れなければ `--total` を省略し、分かった時点で `update --total N` する
 - 総量が事前に分からない作業も `--total` を省略して登録する（ツールチップにはバーの代わりに「7 items（総量不明）」のように数だけが出る）
 
 ### 2. 作業スクリプトを書く
@@ -26,11 +26,13 @@ progctl は作業の進捗を `$XDG_RUNTIME_DIR/progctl/` に記録する CLI。
 #!/bin/sh
 # 使い方: download.sh <id> <保存先> <URL リストのファイル>
 id=$1 dest=$2 list=$3
+trap 'progctl finish "$id" --status fail --message "中断"; exit 1' INT TERM
+mkdir -p "$dest"
 failed=0
 while IFS= read -r url; do
     [ -n "$url" ] || continue
     name=${url##*/}
-    if curl -fsSL --retry 3 -o "$dest/$name" "$url"; then
+    if curl -fsSL --retry 3 -o "$dest/$name" "$url" < /dev/null; then
         progctl update "$id" --inc 1 --message "$name"
     else
         failed=$((failed + 1))
@@ -45,7 +47,8 @@ else
 fi
 ```
 
-- **どの経路で終わっても必ず `finish` する。** 途中で `exit` する箇所があるなら、`trap 'progctl finish "$id" --status fail --message "中断"' INT TERM` なども入れる。finish されない作業は、プロセスが消えて stale になるまで Waybar に残る
+- **どの経路で終わっても必ず `finish` する。** 中断に備えて trap を入れる。trap のハンドラは最後に `exit` する（しないと、ハンドラの後もループが続き、終わった記録への `update` / `finish` がエラーになる）。finish されない作業は、プロセスが消えて stale になるまで Waybar に残る
+- ループの中のコマンドには `< /dev/null` を付ける。ffmpeg や ssh などは stdin を読むので、付けないと URL リストの残りを読んでしまい、件数が狂う
 - 失敗した件も `--inc 1` で数え、バーが 100% に届くようにする。失敗の有無は finish の `--status` で表す
 - `--message` には今処理しているファイル名など、短い文字列を入れる（Waybar のツールチップに出る）
 - バイト単位で進める場合は、ダウンロードと並行してファイルサイズを数秒おきに `update --done <サイズ>` するループを回し、ダウンロードが終わったら止める。update のたびに Waybar が再描画されるので、間隔は 2 秒以上空ける
@@ -55,9 +58,11 @@ fi
 id=$(progctl start --label "<ユーザーに分かる短い説明>" --total 12 --unit files)
 nohup sh /path/to/download.sh "$id" "$dest" /path/to/urls.txt > /path/to/download.log 2>&1 &
 progctl update "$id" --pid $!
+echo "$id"
 ```
 
-- **`--pid` は必ず設定する。** 設定しないと、スクリプトが落ちても stale にならず、`wait` が戻らない
+- **シェル変数は次の Bash ツールの呼び出しに引き継がれない。** `echo` で出した id を覚えておき、以降のコマンドには id をそのまま書く
+- **`--pid` は必ず設定する。** 設定しないと、スクリプトが落ちても stale にならず、`wait` が戻らない。スクリプトがすぐ終わって先に finish していると `--pid` の設定はエラー（終了コード 1）になるが、無視してよい
 - `--label` は Waybar のツールチップに出る。「ISO 3 件」「データセット 12 ファイル」のように、何の作業か分かる短い日本語にする
 - ログはファイルに残し、失敗したときに読めるようにする
 
@@ -65,7 +70,7 @@ progctl update "$id" --pid $!
 Bash ツールを `run_in_background` で使い、`progctl wait` を 1 回だけ呼ぶ。ポーリングのループを自分で書いたり、Monitor を使ったりしない。
 
 ```sh
-progctl wait "$id" --timeout 6h
+progctl wait 9a73a514 --timeout 6h   # 手順 3 で出した id をそのまま書く
 ```
 
 - `--timeout` は見込みの所要時間に余裕を持たせた値にし、Bash ツールの `timeout` もそれより長くする（上限は `BASH_MAX_TIMEOUT_MS` の 24 時間）
@@ -75,8 +80,8 @@ progctl wait "$id" --timeout 6h
 |---|---|---|
 | 0 | ok | 結果を確かめて報告する |
 | 4 | fail | ログを読み、失敗した件と原因を報告する |
-| 5 | stale | スクリプトが finish せずに落ちた。ログを読んで原因を調べる |
-| 6 | timeout | まだ running。`progctl get "$id"` で進み具合を見て、もう一度 wait するかユーザーに相談する |
+| 5 | stale | スクリプトが finish せずに落ちた。ログを読んで原因を調べ、`progctl finish <id> --status fail --message "<原因>"` で閉じる（閉じないと Waybar に stale の警告が残り続ける） |
+| 6 | timeout | まだ running。`progctl get <id>` で進み具合を見て、もう一度 wait するかユーザーに相談する |
 | 3 | id が存在しない | 誰かが記録を消した。ログと保存先を見て状況を確かめる |
 
 ### 5. 報告する
