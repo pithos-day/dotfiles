@@ -87,13 +87,15 @@
         "format": "<span foreground='#8ebd6b'></span> {usage}%"
     },
 
-    // NVIDIA と AMD に対応。使用率を読めないマシンではモジュールごと表示しない
+    // NVIDIA と AMD に対応。使用率を読めないマシンではモジュールごと表示しない。
+    // ツールチップに GPU 名、VRAM、温度、消費電力、クロック、ファンを出す
     "custom/gpu": {
         "align": 0,
         "interval": 30,
         "exec": "~/.config/waybar/scripts/gpu-usage",
+        "return-type": "json",
         "format": "<span foreground='#bf68d9'>󰢮</span> {}%",
-        "tooltip": false
+        "tooltip": true
     },
 
     "memory": {

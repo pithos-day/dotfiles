@@ -1,30 +1,88 @@
 #!/bin/sh
-# waybar の custom/gpu 用に、GPU の使用率（%）を数字だけで出力する。
+# waybar の custom/gpu 用に、GPU の使用率と詳細を JSON で出力する。
+#   text:    使用率（%）の数字だけ。config の format が「<アイコン> {}%」にする
+#   tooltip: GPU 名、VRAM、温度、消費電力、クロック、ファン
 # 使用率を読めないマシンでは何も出力しないので、waybar はモジュールを表示しない。
+
+# ツールチップの表を等幅フォントで揃える
+emit() { # <使用率> <ツールチップの行（改行区切り）>
+    jq -cn --arg usage "$1" --arg tip "$2" '{
+        text: $usage,
+        tooltip: ("<span font_family=\"UDEV Gothic 35NF\">" + ($tip | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;")) + "</span>")
+    }'
+}
+
+# 1 GiB 単位で小数第 1 位まで
+gib() { awk -v b="$1" 'BEGIN { printf "%.1f", b / 1073741824 }'; }
 
 # NVIDIA: プロプライエタリドライバの nvidia-smi で読む。
 # ノート PC の内蔵 GPU より、NVIDIA のディスクリート GPU を優先する
 if command -v nvidia-smi >/dev/null 2>&1; then
-    usage=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null | head -n 1)
-    if [ -n "$usage" ]; then
-        echo "$usage"
+    line=$(nvidia-smi --query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw,power.limit,clocks.gr,clocks.mem,fan.speed \
+        --format=csv,noheader,nounits 2>/dev/null | head -n 1)
+    if [ -n "$line" ]; then
+        IFS=, read -r name usage mem_used mem_total temp power power_cap sclk mclk fan <<EOF
+$line
+EOF
+        trim() { printf '%s' "$1" | sed 's/^ *//; s/ *$//'; }
+        usage=$(trim "$usage")
+        tip=$(printf '%s\n使用率   %s%%    VRAM %s / %s MiB\n温度     %s°C\n電力     %.0f W / %.0f W\nクロック %s MHz (mem %s MHz)\nファン   %s%%' \
+            "$(trim "$name")" "$usage" "$(trim "$mem_used")" "$(trim "$mem_total")" "$(trim "$temp")" \
+            "$(trim "$power")" "$(trim "$power_cap")" "$(trim "$sclk")" "$(trim "$mclk")" "$(trim "$fan")")
+        emit "$usage" "$tip"
         exit 0
     fi
 fi
 
-# AMD: amdgpu ドライバの gpu_busy_percent を読む。
+# AMD: amdgpu ドライバの sysfs と hwmon を読む。
 # 内蔵 GPU とディスクリート GPU が両方あるときは、VRAM が大きいほう（ディスクリート）を選ぶ
-best_file=
+best_dev=
 best_vram=-1
 for busy_file in /sys/class/drm/card[0-9]*/device/gpu_busy_percent; do
     [ -r "$busy_file" ] || continue
     vram=$(cat "${busy_file%/*}/mem_info_vram_total" 2>/dev/null || echo 0)
     if [ "$vram" -gt "$best_vram" ]; then
         best_vram=$vram
-        best_file=$busy_file
+        best_dev=${busy_file%/*}
     fi
 done
 
-if [ -n "$best_file" ]; then
-    cat "$best_file"
-fi
+[ -n "$best_dev" ] || exit 0
+
+usage=$(cat "$best_dev/gpu_busy_percent")
+vram_used=$(cat "$best_dev/mem_info_vram_used" 2>/dev/null || echo 0)
+vram_total=$best_vram
+vram_pct=$(awk -v u="$vram_used" -v t="$vram_total" 'BEGIN { printf "%.0f", (t > 0 ? u * 100 / t : 0) }')
+
+# GPU 名は lspci の最後の [...]（例: Radeon RX 9060 XT）。取れなければ汎用の名前にする
+slot=$(basename "$(readlink -f "$best_dev")")
+name=$(lspci -s "$slot" 2>/dev/null | sed -n 's/.*\[\([^]]*\)\][^[]*$/\1/p')
+[ -n "$name" ] || name="AMD GPU"
+
+# hwmon の値。読めない項目は「-」にする
+hwmon=$(echo "$best_dev"/hwmon/hwmon* | awk '{ print $1 }')
+read_div() { # <ファイル> <割る数>
+    if [ -r "$1" ]; then awk -v v="$(cat "$1")" -v d="$2" 'BEGIN { printf "%.0f", v / d }'; else echo -; fi
+}
+label_file() { # <種類（temp / freq）> <label の値> → *_input のパス
+    for f in "$hwmon/$1"*_label; do
+        [ -r "$f" ] && [ "$(cat "$f")" = "$2" ] && { echo "${f%_label}_input"; return; }
+    done
+}
+
+temp_edge=$(read_div "$(label_file temp edge)" 1000)
+temp_junction=$(read_div "$(label_file temp junction)" 1000)
+temp_mem=$(read_div "$(label_file temp mem)" 1000)
+sclk=$(read_div "$(label_file freq sclk)" 1000000)
+mclk=$(read_div "$(label_file freq mclk)" 1000000)
+# 消費電力はカードによって power1_average か power1_input のどちらかにある
+power_file="$hwmon/power1_average"
+[ -r "$power_file" ] || power_file="$hwmon/power1_input"
+power=$(read_div "$power_file" 1000000)
+power_cap=$(read_div "$hwmon/power1_cap" 1000000)
+fan=$(read_div "$hwmon/fan1_input" 1)
+
+tip=$(printf '%s\n使用率   %s%%    VRAM %s / %s GiB (%s%%)\n温度     %s°C  (junction %s°C / mem %s°C)\n電力     %s W / %s W\nクロック %s MHz (mem %s MHz)\nファン   %s RPM' \
+    "$name" "$usage" "$(gib "$vram_used")" "$(gib "$vram_total")" "$vram_pct" \
+    "$temp_edge" "$temp_junction" "$temp_mem" "$power" "$power_cap" "$sclk" "$mclk" "$fan")
+emit "$usage" "$tip"
