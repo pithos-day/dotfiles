@@ -1,0 +1,159 @@
+/* 案 8: Accent Capsules（onedark darker） */
+
+@define-color bg_d  #181b20;
+@define-color cap   rgba(24, 27, 32, 0.92);
+@define-color fg    #a0a8b7;
+@define-color hi    #d0d5de;
+@define-color grey  #535965;
+@define-color lgrey #7a818e;
+@define-color blue  #4fa6ed;
+@define-color purple #bf68d9;
+@define-color cyan  #48b0bd;
+@define-color red   #e55561;
+
+* {
+    font-family: "Gen Interface JP", "UDEV Gothic 35NF";
+    font-size: 14px;
+    font-weight: 500;
+    min-height: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    text-shadow: none;
+}
+
+window#waybar {
+    background: transparent;
+    color: @fg;
+}
+
+/* ---- カプセル ---- */
+#left-cap,
+#center-cap,
+#right-cap,
+#custom-powermenu {
+    background-color: @cap;
+    border-radius: 17px;
+    margin: 7px 0;
+}
+
+#left-cap  { margin-left: 10px; padding: 0 4px 0 10px; }
+#right-cap { padding: 0 6px; }
+
+/* ---- workspaces: ドット、アクティブだけ伸びるグラデーション ---- */
+#workspaces {
+    margin-right: 4px;
+}
+
+#workspaces button {
+    min-width: 8px;
+    min-height: 8px;
+    padding: 0;
+    margin: 13px 3px;
+    border-radius: 4px;
+    background-color: @lgrey;
+    background-image: none;
+    transition: all 0.2s ease;
+}
+
+#workspaces button label {
+    padding: 0;
+    margin: 0;
+    font-size: 1px;
+}
+
+#workspaces button.empty {
+    background-color: @grey;
+}
+
+/* 別モニターで表示中の workspace */
+#workspaces button.active {
+    min-width: 16px;
+    background-color: @fg;
+}
+
+/* フォーカス中の workspace */
+#workspaces button.focused {
+    min-width: 30px;
+    background-image: linear-gradient(90deg, @blue, @purple);
+}
+
+#workspaces button.urgent {
+    background-color: @red;
+}
+
+#workspaces button:hover {
+    background-color: @fg;
+}
+
+/* ---- ウィンドウ名 ---- */
+#window {
+    padding: 0 12px 0 10px;
+    color: @hi;
+}
+
+window#waybar.empty #window {
+    padding: 0;
+}
+
+/* ---- 時計 ---- */
+#center-cap {
+    padding: 0 20px;
+    box-shadow: inset 0 -2px 0 @purple;
+}
+
+#clock.date {
+    color: @lgrey;
+    padding-right: 8px;
+}
+
+#clock {
+    color: @hi;
+    font-weight: 700;
+    font-feature-settings: "tnum";
+}
+
+/* ---- 右側 ---- */
+#tray,
+#custom-stamina,
+#custom-weather,
+#custom-notification,
+#network,
+#cpu,
+#memory {
+    padding: 0 9px;
+}
+
+#custom-stamina,
+#custom-weather,
+#cpu,
+#memory {
+    font-family: "UDEV Gothic 35NF", "Gen Interface JP";
+}
+
+#custom-notification { color: @purple; }
+#network             { color: @cyan; }
+
+#tray menu {
+    background-color: @bg_d;
+}
+
+/* ---- 電源 ---- */
+#custom-powermenu {
+    margin: 7px 10px 7px 8px;
+    padding: 0 12px 0 11px;
+    color: @bg_d;
+    background-image: linear-gradient(135deg, @blue, @purple);
+}
+
+/* ---- ツールチップ ---- */
+tooltip {
+    background-color: @bg_d;
+    border: 1px solid #323641;
+    border-radius: 12px;
+}
+
+tooltip label {
+    color: @fg;
+    padding: 6px 4px;
+}

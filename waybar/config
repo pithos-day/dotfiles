@@ -1,0 +1,117 @@
+// 案 8: Accent Capsules（onedark darker）。旧設定は backup-2026-12-13/ にある
+{
+    "layer": "top",
+    "position": "top",
+    "height": 48,
+
+    "modules-left": ["group/left-cap"],
+    "modules-center": ["group/center-cap"],
+    "modules-right": ["group/right-cap", "custom/powermenu"],
+
+    "group/left-cap": {
+        "orientation": "horizontal",
+        "modules": ["niri/workspaces", "niri/window"]
+    },
+    "group/center-cap": {
+        "orientation": "horizontal",
+        "modules": ["clock#date", "clock"]
+    },
+    "group/right-cap": {
+        "orientation": "horizontal",
+        "modules": ["tray", "custom/stamina", "custom/weather", "custom/notification", "network", "cpu", "memory"]
+    },
+
+    "niri/workspaces": {
+        "on-click": "activate",
+        "all-outputs": true,
+        "disable-scroll": true,
+        "format": ""
+    },
+
+    "niri/window": {
+        "max-length": 40,
+        "format": "{}",
+        "separate-outputs": true
+    },
+
+    "clock#date": {
+        "tooltip": false,
+        "format": "{:L%m月%d日 (%a)}",
+        "locale": "ja_JP.UTF-8"
+    },
+    "clock": {
+        "tooltip": false,
+        "format": "{:%H:%M}"
+    },
+
+    "tray": {
+        "icon-size": 16,
+        "spacing": 8
+    },
+
+    "custom/notification": {
+        "tooltip": false,
+        "format": "{icon}",
+        "format-icons": {
+            "notification": "<span foreground='#e55561'><sup></sup></span>",
+            "none": "",
+            "dnd-notification": "<span foreground='#e55561'><sup></sup></span>",
+            "dnd-none": "",
+            "inhibited-notification": "<span foreground='#e55561'><sup></sup></span>",
+            "inhibited-none": "",
+            "dnd-inhibited-notification": "<span foreground='#e55561'><sup></sup></span>",
+            "dnd-inhibited-none": ""
+        },
+        "return-type": "json",
+        "exec-if": "which swaync-client",
+        "exec": "swaync-client -swb",
+        "on-click": "swaync-client -t -sw",
+        "on-click-right": "swaync-client -d -sw",
+        "escape": true
+    },
+
+    "network": {
+        "tooltip": true,
+        "interval": 30,
+        "format": "",
+        "format-wifi": "",
+        "format-ethernet": "",
+        "format-disconnected": "",
+        "tooltip-format": "LINK: {ifname}\nIP: {ipaddr}/{cidr}\nSPEED: {bandwidthTotalBytes}",
+        "on-click": "connman-gtk"
+    },
+
+    "cpu": {
+        "interval": 30,
+        "format": "<span foreground='#8ebd6b'></span> {usage}%"
+    },
+
+    "memory": {
+        "interval": 30,
+        "format": "<span foreground='#cc9057'></span> {}%"
+    },
+
+    "custom/weather": {
+        "format": "{}°",
+        "tooltip": true,
+        "interval": 1800,
+        "exec": "wttrbar --location 'Perm, Sapporo' --lang ja --date-format '%m/%d (%a)'",
+        "return-type": "json"
+    },
+
+    "custom/stamina": {
+        "format": "{}",
+        "tooltip": true,
+        "interval": 60,
+        "exec": "apcheck waybar",
+        "return-type": "json",
+        "on-click": "apcheck refresh --signal 8",
+        "signal": 8
+    },
+
+    "custom/powermenu": {
+        "format": "",
+        "on-click": "~/.local/bin/powermenu",
+        "tooltip": false
+    }
+}

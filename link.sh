@@ -22,6 +22,7 @@ link_file "bash/.bash_profile" "$HOME"
 link_file "foot" "$HOME/.config"
 link_file "nvim" "$HOME/.config"
 link_file "Thunar" "$HOME/.config"
+link_file "waybar" "$HOME/.config"
 
 mkdir -p "$HOME/.local/bin"
 link_file "bin/powermenu" "$HOME/.local/bin"
