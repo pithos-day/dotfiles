@@ -1,0 +1,36 @@
+#!/bin/sh
+# eww の progctl ポップアップ用に、running と stale の作業を表示しやすい形の JSON にして出力する。
+# {"empty": bool, "jobs": [{id, state, label, message, pct, pct_text, amount_text}]}
+
+command -v progctl >/dev/null 2>&1 || { echo '{"empty":true,"jobs":[]}'; exit 0; }
+
+{ progctl list --json 2>/dev/null || echo '[]'; } | jq -c '
+    # 1024 単位で読みやすくする（progctl の人間向けの出力に合わせる）
+    def human_bytes:
+        . as $b
+        | ["B", "KiB", "MiB", "GiB", "TiB"] as $units
+        | ([0, ([4, (if $b > 0 then ($b | log / (1024 | log) | floor) else 0 end)] | min)] | max) as $i
+        | if $i == 0 then "\($b) B"
+          else (($b / pow(1024; $i)) * 10 | round / 10 | tostring) + " " + $units[$i] end;
+    def amount($v; $unit): if $unit == "bytes" then ($v | human_bytes) else "\($v)" end;
+    def unit_suffix: if .unit == "bytes" then "" else " \(.unit)" end;
+    # 27 も 27.0% と出す（jq は整数になった小数を 27 と出力するため）
+    def pct_text: (. * 10 | round / 10 | tostring) | if test("\\.") then . else . + ".0" end | . + "%";
+
+    {
+        empty: (length == 0),
+        jobs: map({
+            id,
+            state,
+            label,
+            message: (.message // ""),
+            pct: (.percentage // 0),
+            has_total: (.total != null),
+            pct_text: (if .total != null then (.percentage | pct_text) else "" end),
+            amount_text: (
+                if .total != null then "(\(amount(.done; .unit))/\(amount(.total; .unit))\(unit_suffix))"
+                else "\(amount(.done; .unit))\(unit_suffix)（総量不明）" end
+            )
+        })
+    }
+'

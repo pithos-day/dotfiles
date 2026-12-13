@@ -1,0 +1,72 @@
+// waybar（案 8: Accent Capsules / onedark darker）と同じ配色
+$bg_d: #181b20;
+$border: #323641;
+$fg: #a0a8b7;
+$hi: #d0d5de;
+$grey: #535965;
+$lgrey: #7a818e;
+$blue: #4fa6ed;
+$red: #e55561;
+
+* {
+  all: unset;
+  font-family: "Gen Interface JP", "Symbols Nerd Font", "UDEV Gothic 35NF";
+  font-size: 14px;
+  font-weight: 500;
+}
+
+window {
+  background-color: transparent;
+}
+
+// 外側のクリックを受けるだけの透明な面（完全に透明だとクリックを受けないことがあるので、ごくわずかに色を付ける）
+.closer {
+  background-color: rgba(0, 0, 0, 0.01);
+}
+
+.progctl {
+  min-width: 520px;
+  padding: 14px 16px;
+  background-color: rgba($bg_d, 0.99);
+  border: 1px solid $border;
+  border-radius: 12px;
+  color: $fg;
+}
+
+.empty {
+  color: $lgrey;
+}
+
+.id {
+  color: $hi;
+  font-weight: 700;
+  font-feature-settings: "tnum";
+}
+
+.state.running { color: $blue; }
+.state.stale   { color: $red; }
+
+.message {
+  color: $lgrey;
+}
+
+.pct,
+.amount {
+  font-feature-settings: "tnum";
+}
+
+.bar trough {
+  min-height: 6px;
+  border-radius: 3px;
+  background-color: $grey;
+}
+
+.bar progress {
+  min-height: 6px;
+  border-radius: 3px;
+  background-color: $blue;
+}
+
+.bar.stale progress {
+  background-color: $red;
+}

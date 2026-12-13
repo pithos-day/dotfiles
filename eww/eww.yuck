@@ -1,0 +1,47 @@
+; progctl の作業の一覧を出すポップアップ。waybar の custom/progctl を左クリックすると開閉する
+; （scripts/progctl-toggle）。開いている間だけ 1 秒おきに一覧を読み直す。
+
+(defvar progctl_open false)
+(defpoll progctl_jobs
+  :interval "1s"
+  :initial '{"empty":true,"jobs":[]}'
+  :run-while progctl_open
+  `~/.config/eww/scripts/progctl-jobs`)
+
+(defwindow progctl
+  ; waybar の右端、custom/progctl の下あたりに出す。waybar の排他領域の下に置かれる
+  :geometry (geometry :x "10px" :y "6px" :anchor "top right")
+  :stacking "overlay"
+  :exclusive false
+  :focusable false
+  (progctl-popup))
+
+; ポップアップの外側をクリックしたら閉じるための、透明な全画面のウィンドウ。
+; 通知センターと同じく、閉じるためのクリックは下のウィンドウには届かない。
+; scripts/progctl-toggle がモニターごとに progctl-closer-<n> の id で、ポップアップより先に開く。
+; waybar の排他領域の下に置かれるので、waybar のアイコンのクリックはそのまま waybar に届く
+(defwindow progctl-closer
+  :geometry (geometry :width "100%" :height "100%" :anchor "center")
+  :stacking "overlay"
+  :exclusive false
+  :focusable false
+  (eventbox :class "closer" :onclick "~/.config/eww/scripts/progctl-toggle close"))
+
+; 文字の長さが変わっても列がずれないよう、id・状態・パーセント・量の列は幅を固定する。
+; ポップアップのどこかをクリックしても閉じる
+(defwidget progctl-popup []
+  (eventbox :onclick "~/.config/eww/scripts/progctl-toggle close"
+    (box :class "progctl" :orientation "v" :space-evenly false :spacing 14
+      (label :class "empty" :visible {progctl_jobs.empty} :text "実行中の作業はありません" :xalign 0)
+      (for job in {progctl_jobs.jobs}
+        (box :class "job" :orientation "v" :space-evenly false :spacing 6
+          (box :orientation "h" :space-evenly false :spacing 10
+            (label :class "id" :text "task:${job.id}" :width 120 :xalign 0)
+            (label :class "state ${job.state}" :text {job.state} :width 60 :xalign 0)
+            (label :class "label" :text {job.label} :limit-width 24 :hexpand true :xalign 0)
+            (label :class "message" :text {job.message} :limit-width 20 :xalign 1))
+          (box :orientation "h" :space-evenly false :spacing 10
+            (label :class "pct" :text {job.pct_text} :width 60 :xalign 1)
+            (box :class "bar-slot" :hexpand true :valign "center"
+              (progress :class "bar ${job.state}" :visible {job.has_total} :value {job.pct} :hexpand true))
+            (label :class "amount" :text {job.amount_text} :width 170 :xalign 1)))))))

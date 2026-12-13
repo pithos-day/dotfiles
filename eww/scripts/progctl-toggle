@@ -1,0 +1,53 @@
+#!/bin/sh
+# waybar の custom/progctl を左クリックしたときに、progctl のポップアップを開閉する。
+#   progctl-toggle        開いていれば閉じ、閉じていれば開く
+#   progctl-toggle close  閉じる（ポップアップの外側やポップアップ自体をクリックしたとき）
+# 外側のクリックで閉じられるよう、モニターごとに透明な progctl-closer-<n> を一緒に開く。
+# 開いている間だけ progctl_open を true にして、作業の一覧をポーリングさせる。
+
+dir=$(dirname "$(readlink -f "$0")")
+
+close_all() {
+    eww update progctl_open=false
+    # 開いているポップアップと closer をまとめて閉じる
+    ids=$(eww active-windows 2>/dev/null | sed -n 's/^\(progctl[^:]*\): .*/\1/p')
+    [ -n "$ids" ] && eww close $ids
+}
+
+is_open() {
+    eww active-windows 2>/dev/null | grep -q '^progctl: '
+}
+
+if [ "$1" = close ] || is_open; then
+    close_all
+    exit 0
+fi
+
+# daemon が動いていなければ起動して、応答するまで待つ
+if ! eww ping >/dev/null 2>&1; then
+    eww daemon >/dev/null 2>&1
+    i=0
+    until eww ping >/dev/null 2>&1 || [ $i -ge 50 ]; do sleep 0.1; i=$((i + 1)); done
+fi
+
+# 開いた瞬間から中身が出るよう、最初の一覧は先に流し込んでおく
+eww update progctl_jobs="$("$dir/progctl-jobs")" progctl_open=true
+
+# eww 0.5 はモニターを DP-1 のようなコネクタ名ではなく、モデル名で見分ける
+models=$(niri msg -j outputs 2>/dev/null | jq -r '.[].model')
+focused=$(niri msg -j focused-output 2>/dev/null | jq -r '.model // empty')
+
+# closer を先に開き、ポップアップをその上に重ねる
+# モデル名に空白が入っても壊れないよう、1 行ずつ読む
+n=0
+printf '%s\n' "$models" | while IFS= read -r model; do
+    [ -n "$model" ] || continue
+    eww open progctl-closer --id "progctl-closer-$n" --screen "$model"
+    n=$((n + 1))
+done
+
+if [ -n "$focused" ]; then
+    eww open progctl --screen "$focused"
+else
+    eww open progctl
+fi
