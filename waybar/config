@@ -18,7 +18,7 @@
     },
     "group/right-cap": {
         "orientation": "horizontal",
-        "modules": ["tray", "custom/stamina", "custom/weather", "custom/notification", "network", "cpu", "memory"]
+        "modules": ["tray", "custom/stamina", "custom/weather", "custom/notification", "network", "cpu", "memory", "custom/gpu"]
     },
 
     "niri/workspaces": {
@@ -82,12 +82,20 @@
 
     "cpu": {
         "interval": 30,
-        "format": "<span foreground='#8ebd6b'></span> {usage}%"
+        "format": "<span foreground='#8ebd6b'></span> {usage}%"
+    },
+
+    // NVIDIA と AMD に対応。使用率を読めないマシンではモジュールごと表示しない
+    "custom/gpu": {
+        "interval": 30,
+        "exec": "~/.config/waybar/scripts/gpu-usage",
+        "format": "<span foreground='#bf68d9'>󰢮</span> {}%",
+        "tooltip": false
     },
 
     "memory": {
         "interval": 30,
-        "format": "<span foreground='#cc9057'></span> {}%"
+        "format": "<span foreground='#cc9057'></span> {}%"
     },
 
     "custom/weather": {

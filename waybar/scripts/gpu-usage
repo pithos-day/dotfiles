@@ -1,0 +1,30 @@
+#!/bin/sh
+# waybar の custom/gpu 用に、GPU の使用率（%）を数字だけで出力する。
+# 使用率を読めないマシンでは何も出力しないので、waybar はモジュールを表示しない。
+
+# NVIDIA: プロプライエタリドライバの nvidia-smi で読む。
+# ノート PC の内蔵 GPU より、NVIDIA のディスクリート GPU を優先する
+if command -v nvidia-smi >/dev/null 2>&1; then
+    usage=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null | head -n 1)
+    if [ -n "$usage" ]; then
+        echo "$usage"
+        exit 0
+    fi
+fi
+
+# AMD: amdgpu ドライバの gpu_busy_percent を読む。
+# 内蔵 GPU とディスクリート GPU が両方あるときは、VRAM が大きいほう（ディスクリート）を選ぶ
+best_file=
+best_vram=-1
+for busy_file in /sys/class/drm/card[0-9]*/device/gpu_busy_percent; do
+    [ -r "$busy_file" ] || continue
+    vram=$(cat "${busy_file%/*}/mem_info_vram_total" 2>/dev/null || echo 0)
+    if [ "$vram" -gt "$best_vram" ]; then
+        best_vram=$vram
+        best_file=$busy_file
+    fi
+done
+
+if [ -n "$best_file" ]; then
+    cat "$best_file"
+fi

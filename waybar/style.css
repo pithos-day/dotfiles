@@ -119,6 +119,7 @@ window#waybar.empty #window {
 #custom-notification,
 #network,
 #cpu,
+#custom-gpu,
 #memory {
     padding: 0 9px;
 }
@@ -126,6 +127,7 @@ window#waybar.empty #window {
 #custom-stamina,
 #custom-weather,
 #cpu,
+#custom-gpu,
 #memory {
     font-family: "Symbols Nerd Font", "UDEV Gothic 35NF", "Gen Interface JP";
 }
