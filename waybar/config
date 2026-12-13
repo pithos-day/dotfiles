@@ -82,12 +82,14 @@
     },
 
     "cpu": {
+        "align": 0,
         "interval": 30,
         "format": "<span foreground='#8ebd6b'></span> {usage}%"
     },
 
     // NVIDIA と AMD に対応。使用率を読めないマシンではモジュールごと表示しない
     "custom/gpu": {
+        "align": 0,
         "interval": 30,
         "exec": "~/.config/waybar/scripts/gpu-usage",
         "format": "<span foreground='#bf68d9'>󰢮</span> {}%",
@@ -95,11 +97,13 @@
     },
 
     "memory": {
+        "align": 0,
         "interval": 30,
         "format": "<span foreground='#cc9057'></span> {}%"
     },
 
     "custom/weather": {
+        "align": 0,
         "format": "{}°",
         "tooltip": true,
         "interval": 1800,
@@ -108,6 +112,7 @@
     },
 
     "custom/stamina": {
+        "align": 0,
         "format": "{}",
         "tooltip": true,
         "interval": 60,
@@ -120,6 +125,7 @@
     // progctl の作業。アイコンの色で状態、数字で実行中の件数を出し、ツールチップに作業ごとの進み具合を出す。
     // 左クリックで eww のポップアップ（作業ごとのプログレスバー）を開閉し、右クリックで終わった記録と stale を消す
     "custom/progctl": {
+        "align": 0,
         "exec": "~/.config/waybar/scripts/progctl",
         "return-type": "json",
         "interval": 5,

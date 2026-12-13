@@ -122,7 +122,7 @@ window#waybar.empty #window {
 #cpu,
 #custom-gpu,
 #memory {
-    padding: 0 9px;
+    padding: 0 7px;
 }
 
 #custom-progctl,
@@ -138,6 +138,18 @@ window#waybar.empty #window {
 #custom-progctl {
     font-feature-settings: "tnum";
 }
+
+/* 数値の桁数が変わっても幅が変わらないよう、ふだん取りうる最大の長さが収まる最小幅を決める。
+   文字は config の "align": 0 で左に寄せ、アイコンの位置を固定する。
+   余白を詰めるため、まれな値（100%、10 件以上の progctl）は想定から外している。
+   そのときだけ少し広がる */
+#cpu,
+#memory,
+#custom-gpu     { min-width: 44px; }  /* 99% */
+#custom-stamina { min-width: 40px; }  /* 300 */
+#custom-weather { min-width: 60px; }  /* -12° */
+#custom-progctl { min-width: 26px; }  /* 9 */
+#clock.date     { min-width: 52px; }  /* May 28 */
 
 #network             { color: @cyan; }
 
