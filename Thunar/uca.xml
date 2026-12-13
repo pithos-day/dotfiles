@@ -51,4 +51,15 @@
 	<image-files/>
 	<other-files/>
 </action>
+<action>
+	<icon>package-x-generic</icon>
+	<name>zipに圧縮する</name>
+	<submenu></submenu>
+	<unique-id>1797033600000000-1</unique-id>
+	<command>sh -c &apos;for d; do out=&quot;$d.zip&quot;; i=2; while [ -e &quot;$out&quot; ]; do out=&quot;$d ($i).zip&quot;; i=$((i+1)); done; (cd &quot;$d&quot; &amp;&amp; 7z a -tzip -bso0 -bsp0 &quot;$out&quot; .); done&apos; _ %F</command>
+	<description>フォルダの中身を直下に入れたzipを同じ場所に作る</description>
+	<range>*</range>
+	<patterns>*</patterns>
+	<directories/>
+</action>
 </actions>
