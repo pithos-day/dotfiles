@@ -1,25 +1,44 @@
 #!/bin/sh
 # eww の progctl ポップアップ用に、running と stale の作業を表示しやすい形の JSON にして出力する。
-# {"empty": bool, "jobs": [{id, state, label, message, pct, pct_text, amount_text}]}
+# {"empty": bool, "jobs": [{id, state, label, message, pct, has_total, pct_text, tail_text}]}
 
 command -v progctl >/dev/null 2>&1 || { echo '{"empty":true,"jobs":[]}'; exit 0; }
 
 { progctl list --json 2>/dev/null || echo '[]'; } | jq -c '
-    # 1024 単位で読みやすくする（progctl の人間向けの出力に合わせる）
-    def human_bytes:
-        . as $b
-        | ["B", "KiB", "MiB", "GiB", "TiB"] as $units
-        | ([0, ([4, (if $b > 0 then ($b | log / (1024 | log) | floor) else 0 end)] | min)] | max) as $i
-        | if $i == 0 then "\($b) B"
-          else (($b / pow(1024; $i)) * 10 | round / 10 | tostring) + " " + $units[$i] end;
-    def amount($v; $unit): if $unit == "bytes" then ($v | human_bytes) else "\($v)" end;
-    def unit_suffix: if .unit == "bytes" then "" else " \(.unit)" end;
+    # 右端の文字列は等幅フォント（UDEV Gothic HS、全角は半角 2 文字分）で出す。
+    # 表示幅を数え、足りない分を空白で左から埋めれば、文字数がそろって位置が動かない
+    def width: explode | map(if . >= 4352 then 2 else 1 end) | add // 0;
+    def lpad($n): (($n - width) as $k | if $k > 0 then ([range($k)] | map(" ") | add) else "" end) + .;
+    # 1024 単位で読みやすくする（progctl の人間向けの出力に合わせる）。
+    # done と total は total の単位にそろえ、done の桁を total に合わせる
+    def bytes_index: [0, ([4, (if . > 0 then (log / (1024 | log) | floor) else 0 end)] | min)] | max;
+    def in_unit($i): if $i == 0 then tostring
+        else (. / pow(1024; $i) * 10 | round / 10 | tostring | if test("\\.") then . else . + ".0" end) end;
+    def bytes_units: ["B", "KiB", "MiB", "GiB", "TiB"];
     # 27 も 27.0% と出す（jq は整数になった小数を 27 と出力するため）
     def pct_text: (. * 10 | round / 10 | tostring) | if test("\\.") then . else . + ".0" end | . + "%";
+    # 残り秒数を HH:MM:SS にする。100 時間未満なら文字数が変わらない
+    def pad2: if . < 10 then "0\(.)" else "\(.)" end;
+    def clock: "\(. / 3600 | floor | pad2):\(. / 60 | floor % 60 | pad2):\(. % 60 | pad2)";
+
+    def amount_text:
+        if .total == null then
+            (if .unit == "bytes" then (.done | bytes_index) as $i | (.done | in_unit($i)) + " " + bytes_units[$i]
+             else "\(.done) \(.unit)" end) + "（総量不明）"
+        elif .unit == "bytes" then
+            (.total | bytes_index) as $i
+            | (.total | in_unit($i)) as $t
+            | "(\(.done | in_unit($i) | lpad($t | width))/\($t) \(bytes_units[$i]))"
+        else
+            (.total | tostring) as $t
+            | "(\(.done | tostring | lpad($t | width))/\($t) \(.unit))"
+        end;
 
     {
         empty: (length == 0),
-        jobs: map({
+        # バーのある作業（total がある作業）の右端の文字列は、その中で一番長いものに幅を
+        # そろえ、バーの右端をそろえる。総量不明の作業はバーがないので、幅の計算に入れない
+        jobs: (map({
             id,
             state,
             label,
@@ -27,10 +46,14 @@ command -v progctl >/dev/null 2>&1 || { echo '{"empty":true,"jobs":[]}'; exit 0;
             pct: (.percentage // 0),
             has_total: (.total != null),
             pct_text: (if .total != null then (.percentage | pct_text) else "" end),
-            amount_text: (
-                if .total != null then "(\(amount(.done; .unit))/\(amount(.total; .unit))\(unit_suffix))"
-                else "\(amount(.done; .unit))\(unit_suffix)（総量不明）" end
+            # total があるのに見積もれない間（done が 0 など）は --:--:-- で場所を取り、
+            # 見積もれるようになったときに右端の文字列の幅が変わらないようにする
+            tail_text: (
+                if .total == null then amount_text
+                else (if .eta_seconds != null then (.eta_seconds | clock) else "--:--:--" end)
+                     + " " + amount_text end
             )
-        })
+        }) | (map(select(.has_total) | .tail_text | width) | max // 0) as $w
+           | map(if .has_total then .tail_text |= lpad($w) else . end))
     }
 '

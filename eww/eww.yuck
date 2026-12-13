@@ -27,7 +27,10 @@
   :focusable false
   (eventbox :class "closer" :onclick "~/.config/eww/scripts/progctl-toggle close"))
 
-; 文字の長さが変わっても列がずれないよう、id・状態・パーセント・量の列は幅を固定する。
+; 文字の長さが変わっても列がずれないよう、id・状態・パーセントの列は幅を固定する。
+; 残り時間と量は 1 つのラベル（tail）にまとめて等幅フォントで出す。progctl-jobs が
+; バーのある作業の文字数を空白でそろえるので、バーは右端をそろえたまま文字のすぐ手前まで伸びる。
+; 埋めた空白を消さないよう、tail は :unindent false にする
 ; ポップアップのどこかをクリックしても閉じる
 (defwidget progctl-popup []
   (eventbox :onclick "~/.config/eww/scripts/progctl-toggle close"
@@ -44,4 +47,4 @@
             (label :class "pct" :text {job.pct_text} :width 60 :xalign 1)
             (box :class "bar-slot" :hexpand true :valign "center"
               (progress :class "bar ${job.state}" :visible {job.has_total} :value {job.pct} :hexpand true))
-            (label :class "amount" :text {job.amount_text} :width 170 :xalign 1)))))))
+            (label :class "tail" :unindent false :text {job.tail_text})))))))

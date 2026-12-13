@@ -50,9 +50,13 @@ window {
   color: $lgrey;
 }
 
-.pct,
-.amount {
+.pct {
   font-feature-settings: "tnum";
+}
+
+// 残り時間と量。progctl-jobs が文字数をそろえるので、全角が半角 2 文字分の等幅フォントで出す
+.tail {
+  font-family: "UDEV Gothic HS";
 }
 
 .bar trough {
