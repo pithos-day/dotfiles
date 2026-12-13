@@ -122,7 +122,7 @@
         "signal": 8
     },
 
-    // progctl の作業。アイコンの色で状態、数字で実行中の件数を出し、ツールチップに作業ごとの進み具合を出す。
+    // progctl の作業。アイコンの色で状態、数字で件数を出す。eww のポップアップと重なるのでツールチップは出さない。
     // 左クリックで eww のポップアップ（作業ごとのプログレスバー）を開閉し、右クリックで終わった記録と stale を消す
     "custom/progctl": {
         "align": 0,
@@ -130,6 +130,7 @@
         "return-type": "json",
         "interval": 5,
         "signal": 9,
+        "tooltip": false,
         "on-click": "~/.config/eww/scripts/progctl-toggle",
         "on-click-right": "progctl clean"
     },

@@ -1,55 +1,13 @@
 #!/bin/sh
 # waybar の custom/progctl 用に、progctl の作業を JSON で出力する。
-# バーには他のモジュールと同じく「アイコン + 件数（running と stale の合計）」だけを出し、幅が変わらないようにする。
+# 他のモジュールと同じく「アイコン + 件数（running と stale の合計）」だけを出す。
 # アイコンの色で状態を表す: 作業なし（灰）/ 実行中（青）/ stale あり（赤の警告アイコン）。
-# 作業ごとの進み具合は、ツールチップに 2 行ずつ出す。id はコミットのハッシュと区別するため task:<id> と書く。
+# 作業ごとの進み具合は、左クリックで開く eww のポップアップ（~/.config/eww）に出す。
 # progctl のフック（~/.config/progctl/hooks.d/10-waybar）が SIGRTMIN+9 で再描画させる。
 
 command -v progctl >/dev/null 2>&1 || exit 0
 
-jobs=$(progctl list --json 2>/dev/null) || jobs='[]'
-
-printf '%s' "$jobs" | jq -c '
-    def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
-    def repeat($s; $n): if $n > 0 then $s * $n else "" end;
-
-    # 1024 単位で読みやすくする（progctl の人間向けの出力に合わせる）
-    def human_bytes:
-        . as $b
-        | ["B", "KiB", "MiB", "GiB", "TiB"] as $units
-        | ([0, ([4, (if $b > 0 then ($b | log / (1024 | log) | floor) else 0 end)] | min)] | max) as $i
-        | if $i == 0 then "\($b) B"
-          else (($b / pow(1024; $i)) * 10 | round / 10 | tostring) + " " + $units[$i] end;
-    def amount($v; $unit): if $unit == "bytes" then ($v | human_bytes) else "\($v)" end;
-
-    # ツールチップのバー（60 マス）。文字を並べるとグリフの継ぎ目に点が出るので、
-    # 小さな全角空白（U+3000）に背景色を塗って、1 本につながった帯として描く
-    def bar($p):
-        ($p * 60 / 100 | floor) as $n
-        | "<span size=\"3pt\" background=\"#4fa6ed\">" + repeat("\u3000"; $n) + "</span>"
-          + "<span size=\"3pt\" background=\"#535965\">" + repeat("\u3000"; 60 - $n) + "</span>";
-
-    # 27 も 27.0% と出す（jq は整数になった小数を 27 と出力するため）
-    def pct: (. * 10 | round / 10 | tostring) | if test("\\.") then . else . + ".0" end;
-
-    def state_label:
-        if .state == "stale" then "<span foreground=\"#e55561\">stale</span>"
-        else "<span foreground=\"#4fa6ed\">running</span>" end;
-
-    def progress:
-        if .total != null then
-            (.percentage | pct) + "% " + bar(.percentage)
-            + " (\(amount(.done; .unit))/\(amount(.total; .unit)) \(if .unit == "bytes" then "" else .unit end))"
-            | sub(" \\)$"; ")")
-        else
-            "\(amount(.done; .unit)) \(if .unit == "bytes" then "" else .unit end)（総量不明）"
-        end;
-
-    def entry:
-        "<b>task:\(.id)</b>  " + state_label + "  " + (.label | esc)
-        + (if .message != null and .message != "" then "  <span foreground=\"#7a818e\">" + (.message | esc) + "</span>" else "" end)
-        + "\n" + progress;
-
+{ progctl list --json 2>/dev/null || echo '[]'; } | jq -c '
     (map(select(.state == "running")) | length) as $running
     | (map(select(.state == "stale")) | length) as $stale
     | {
@@ -58,7 +16,6 @@ printf '%s' "$jobs" | jq -c '
             elif $running > 0 then "<span foreground=\"#4fa6ed\"></span> \(length)"
             else "<span foreground=\"#535965\"></span> 0" end
         ),
-        tooltip: (if length == 0 then "実行中の作業はありません" else map(entry) | join("\n\n") end),
         class: (if $stale > 0 then "stale" elif $running > 0 then "running" else "idle" end)
       }
 '
