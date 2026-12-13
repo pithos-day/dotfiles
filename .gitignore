@@ -1,2 +1,5 @@
 # Thunar が起動のたびに書き直す自動生成ファイル
 Thunar/accels.scm
+
+# Thunar が uca.xml を書き換えるときに作るバックアップ
+Thunar/uca.xml.bak
