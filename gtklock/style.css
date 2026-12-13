@@ -1,0 +1,17 @@
+* {
+    font-family: "UDEV Gothic 35HS";
+}
+
+window {
+    background-color: rgba(10,10,10,255);
+}
+
+#time-box,#input-label,#unlock-button {
+    opacity: 0;
+}
+
+#input-field{
+    color: #c5c8c6;
+    background-color: #1d1f21;
+}
+
