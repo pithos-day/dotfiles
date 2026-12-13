@@ -8,12 +8,16 @@ description: >-
 
 progctl は作業の進捗を `$XDG_RUNTIME_DIR/progctl/` に記録する CLI。状態が変わるたびにフックが動き、Waybar の `custom/progctl` が再描画され、終わると通知が出る。詳しい仕様は `progctl --help` と https://github.com/pithos-day/progctl の docs/ を参照。
 
+## id の書き方
+- ユーザーへの報告では、作業の id を必ず `task:<id>`（例: `task:9a73a514`）と書く。8 文字の hex はコミットの短いハッシュと同じ形で紛らわしいため。Waybar のツールチップも同じ表記になっている
+- progctl のコマンドには接頭辞を付けず、id だけを渡す（`progctl wait 9a73a514`）
+
 ## 手順
 
 ### 1. 総量と単位を決める
 - 複数ファイル: `--total <ファイル数> --unit files`。1 件終わるごとに `--inc 1` する（既定はこれ）
 - 1 つの大きなファイル: `--total <バイト数> --unit bytes`。総量は `curl -sIL <url>` の Content-Length で取る。取れなければ `--total` を省略し、分かった時点で `update --total N` する
-- 総量が事前に分からない作業も `--total` を省略して登録する（Waybar には件数だけが出る）
+- 総量が事前に分からない作業も `--total` を省略して登録する（ツールチップにはバーの代わりに「7 items（総量不明）」のように数だけが出る）
 
 ### 2. 作業スクリプトを書く
 作業の本体はスクリプトファイルにして、scratchpad など作業用のディレクトリに置く。id は第 1 引数で受け取る。
@@ -76,7 +80,7 @@ progctl wait "$id" --timeout 6h
 | 3 | id が存在しない | 誰かが記録を消した。ログと保存先を見て状況を確かめる |
 
 ### 5. 報告する
-保存先、件数、失敗した件（あれば）を報告する。記録は残しておく（Waybar には running と stale しか出ないので、ok / fail は表示の邪魔にならない）。
+`task:<id>`、保存先、件数、失敗した件（あれば）を報告する。起動した時点でも、`task:<id>` と label を伝えておく。記録は残しておく（Waybar には running と stale しか出ないので、ok / fail は表示の邪魔にならない）。
 
 ## 進み具合を聞かれたとき
 `progctl list` で実行中の作業を、`progctl get <id>` で 1 件を確認して答える。別のセッションが起動した作業も見える。
