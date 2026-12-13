@@ -36,8 +36,7 @@
 
     "clock#date": {
         "tooltip": false,
-        "format": "{:L%m月%d日 (%a)}",
-        "locale": "ja_JP.UTF-8"
+        "format": "{:%b %d}"
     },
     "clock": {
         "tooltip": false,
