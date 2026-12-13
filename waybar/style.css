@@ -134,6 +134,11 @@ window#waybar.empty #window {
     font-family: "Symbols Nerd Font", "UDEV Gothic 35NF", "Gen Interface JP";
 }
 
+/* progctl: 件数の桁が変わっても幅がずれにくいよう、数字を等幅にする */
+#custom-progctl {
+    font-feature-settings: "tnum";
+}
+
 #network             { color: @cyan; }
 
 #tray menu {

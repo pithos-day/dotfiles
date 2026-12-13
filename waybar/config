@@ -116,7 +116,8 @@
         "signal": 8
     },
 
-    // progctl の実行中の作業。なければ表示しない。右クリックで終わった記録と stale を消す
+    // progctl の作業。アイコンの色で状態、数字で実行中の件数を出し、ツールチップに作業ごとの進み具合を出す。
+    // 右クリックで終わった記録と stale を消す
     "custom/progctl": {
         "exec": "~/.config/waybar/scripts/progctl",
         "return-type": "json",
