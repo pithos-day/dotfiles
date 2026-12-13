@@ -52,13 +52,13 @@
         "tooltip": false,
         "format": "{icon}",
         "format-icons": {
-            "notification": "<span foreground='#e55561'><sup></sup></span>",
+            "notification": "<span letter_spacing='-5000'><span foreground='#e55561'><sup></sup></span></span>",
             "none": "",
-            "dnd-notification": "<span foreground='#e55561'><sup></sup></span>",
+            "dnd-notification": "<span letter_spacing='-8000'><span foreground='#e55561'><sup></sup></span></span>",
             "dnd-none": "",
-            "inhibited-notification": "<span foreground='#e55561'><sup></sup></span>",
+            "inhibited-notification": "<span letter_spacing='-5000'><span foreground='#e55561'><sup></sup></span></span>",
             "inhibited-none": "",
-            "dnd-inhibited-notification": "<span foreground='#e55561'><sup></sup></span>",
+            "dnd-inhibited-notification": "<span letter_spacing='-8000'><span foreground='#e55561'><sup></sup></span></span>",
             "dnd-inhibited-none": ""
         },
         "return-type": "json",
