@@ -1,0 +1,16 @@
+#!/bin/sh
+# tofi で電源メニューを出す
+#
+# 電源操作はパスワードなしの sudo で実行する。事前に手動で次を設定しておく:
+#   sudo visudo -f /etc/sudoers.d/power
+#   %wheel ALL=(root) NOPASSWD: /usr/bin/poweroff, /usr/bin/reboot, /usr/bin/zzz -Z
+
+choice=$(printf "Shutdown\nReboot\nHibernate\nLock\nLogout" | tofi --prompt-text "system: ")
+
+case "$choice" in
+  Shutdown)  sudo -n poweroff ;;
+  Reboot)    sudo -n reboot ;;
+  Hibernate) sudo -n zzz -Z ;;
+  Lock)      gtklock ;;
+  Logout)    niri msg action quit --skip-confirmation ;;
+esac

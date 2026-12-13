@@ -23,6 +23,9 @@ link_file "foot" "$HOME/.config"
 link_file "nvim" "$HOME/.config"
 link_file "Thunar" "$HOME/.config"
 
+mkdir -p "$HOME/.local/bin"
+link_file "bin/powermenu" "$HOME/.local/bin"
+
 mkdir -p "$HOME/.claude"
 link_file "claude/CLAUDE.md" "$HOME/.claude"
 
