@@ -1,7 +1,7 @@
 ---
 name: progctl
 description: >-
-  複数ファイルのダウンロードや変換など、数分以上かかる作業をバックグラウンドで実行する時に使用する。progctl に作業を登録して進捗を記録し、Waybar のアイコンと、クリックで開くポップアップでユーザーが進み具合を見られるようにしてから、nohup で起動して progctl wait で完了を待つ。「ダウンロードして」「まとめて落として」「バックグラウンドで」「時間がかかる処理」「進捗を表示して」「今どこまで進んだ？」で起動する。数十秒で終わる作業や、進み具合を数えられない 1 コマンドだけの作業には使用しない。
+  数分以上かかる処理を Bash の run_in_background や nohup で起動する前に使用する。ユーザーの依頼の言い方に関係なく、調査や開発の途中で自分の判断で始める処理にも使う（例: API のページ送りでの一覧の取得、銘柄・ファイルごとのデータ取得、レート制限で待ちながら進む取得、複数ファイルのダウンロードや変換）。progctl に作業を登録して進捗を記録し、Waybar のアイコンと、クリックで開くポップアップでユーザーが進み具合を見られるようにしてから、nohup で起動して progctl wait で完了を待つ。「ダウンロードして」「まとめて落として」「バックグラウンドで」「時間がかかる処理」「進捗を表示して」「今どこまで進んだ？」でも起動する。数十秒で終わる作業や、中身を数えられない 1 回きりの処理（1 本のビルドなど）には使用しない。外から見て 1 コマンドでも、中で件数やページを順に処理するスクリプトは数えられるものとして扱い、総量が分からなくても使う。
 ---
 
 # progctl でバックグラウンドの作業を進める
@@ -51,6 +51,42 @@ fi
 - ループの中のコマンドには `< /dev/null` を付ける。ffmpeg や ssh などは stdin を読むので、付けないと URL リストの残りを読んでしまい、件数が狂う
 - 失敗した件も `--inc 1` で数え、バーが 100% に届くようにする。失敗の有無は finish の `--status` で表す
 - `--message` には今処理しているファイル名など、短い文字列を入れる（Waybar から開くポップアップに出る）
+- Python のスクリプト（`ThreadPoolExecutor` で銘柄ごとに取る、API をページ送りする など）も、id を引数で受け取り、1 件ごとに `progctl update` を呼ぶ。1 件の失敗で全体を止めず、失敗も数えて続ける。例外や中断でも必ず finish する。
+
+  ```python
+  import signal, subprocess, sys
+  from concurrent.futures import ThreadPoolExecutor
+
+  task_id = sys.argv[1]  # 手順 3 で出した id
+
+  def progctl(*args: str) -> None:
+      subprocess.run(["progctl", *args], check=False)
+
+  def fetch_one(item):
+      try:
+          return fetch(item), None  # fetch は 1 件を処理して名前を返す
+      except Exception as e:
+          return str(item), e
+
+  # SIGTERM を SystemExit に変え、except で finish できるようにする
+  signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+  failed = 0
+  try:
+      with ThreadPoolExecutor(8) as ex:
+          for name, err in ex.map(fetch_one, items):
+              failed += err is not None
+              progctl("update", task_id, "--inc", "1",
+                      "--message", f"失敗: {name}" if err else name)
+  except BaseException as e:  # KeyboardInterrupt / SystemExit も含める
+      progctl("finish", task_id, "--status", "fail",
+              "--message", f"{type(e).__name__}: {e}"[:80])
+      raise
+  if failed:
+      progctl("finish", task_id, "--status", "fail", "--message", f"{failed} 件失敗")
+  else:
+      progctl("finish", task_id, "--message", "完了")
+  ```
+
 - バイト単位で進める場合は、ダウンロードと並行してファイルサイズを数秒おきに `update --done <サイズ>` するループを回し、ダウンロードが終わったら止める。update のたびに Waybar が再描画されるので、間隔は 2 秒以上空ける
 
 ### 3. 登録して起動する
@@ -61,6 +97,7 @@ progctl update "$id" --pid $!
 echo "$id"
 ```
 
+- Python のスクリプトは `nohup uv run python -u /path/to/fetch.py "$id" > /path/to/fetch.log 2>&1 &` のように起動する。システムの python は使わない。`-u` を付けないと出力がバッファリングされ、ログがすぐに書かれない
 - **シェル変数は次の Bash ツールの呼び出しに引き継がれない。** `echo` で出した id を覚えておき、以降のコマンドには id をそのまま書く
 - **`--pid` は必ず設定する。** 設定しないと、スクリプトが落ちても stale にならず、`wait` が戻らない。スクリプトがすぐ終わって先に finish していると `--pid` の設定はエラー（終了コード 1）になるが、無視してよい
 - `--label` は Waybar から開くポップアップに出る。「ISO 3 件」「データセット 12 ファイル」のように、何の作業か分かる短い日本語にする
