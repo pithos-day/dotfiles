@@ -113,6 +113,7 @@ window#waybar.empty #window {
 }
 
 /* ---- 右側 ---- */
+#custom-progctl,
 #tray,
 #custom-stamina,
 #custom-weather,
@@ -124,6 +125,7 @@ window#waybar.empty #window {
     padding: 0 9px;
 }
 
+#custom-progctl,
 #custom-stamina,
 #custom-weather,
 #cpu,

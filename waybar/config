@@ -18,7 +18,7 @@
     },
     "group/right-cap": {
         "orientation": "horizontal",
-        "modules": ["tray", "custom/stamina", "custom/weather", "custom/notification", "network", "cpu", "memory", "custom/gpu"]
+        "modules": ["custom/progctl", "tray", "custom/stamina", "custom/weather", "custom/notification", "network", "cpu", "memory", "custom/gpu"]
     },
 
     "niri/workspaces": {
@@ -114,6 +114,15 @@
         "return-type": "json",
         "on-click": "apcheck refresh --signal 8",
         "signal": 8
+    },
+
+    // progctl の実行中の作業。なければ表示しない。右クリックで終わった記録と stale を消す
+    "custom/progctl": {
+        "exec": "~/.config/waybar/scripts/progctl",
+        "return-type": "json",
+        "interval": 5,
+        "signal": 9,
+        "on-click-right": "progctl clean"
     },
 
     "custom/powermenu": {
