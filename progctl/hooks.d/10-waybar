@@ -1,0 +1,4 @@
+#!/bin/sh
+# 作業の状態が変わるたびに、waybar の custom/progctl（signal 9）を再描画させる
+pkill -RTMIN+9 -x waybar
+exit 0

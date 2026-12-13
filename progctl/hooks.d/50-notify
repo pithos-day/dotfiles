@@ -1,0 +1,14 @@
+#!/bin/sh
+# 作業が終わったら通知する。失敗は critical にして、自動で消えないようにする
+[ "$PROGCTL_EVENT" = finish ] || exit 0
+command -v notify-send >/dev/null 2>&1 || exit 0
+
+record=$(cat)
+label=$(printf '%s' "$record" | jq -r '.label')
+message=$(printf '%s' "$record" | jq -r '.message // empty')
+
+if [ "$PROGCTL_STATE" = fail ]; then
+    notify-send -u critical -a progctl "失敗: $label" "$message"
+else
+    notify-send -a progctl "完了: $label" "$message"
+fi
