@@ -1,0 +1,15 @@
+#!/bin/sh
+# Claude がブラウザ操作に使う専用 Chromium プロファイルを起動する。
+# 既に起動していれば何もしない（user-data-dir は同時に 1 プロセスしか使えない）。
+PORT=9444
+if curl -fs "http://127.0.0.1:$PORT/json/version" >/dev/null 2>&1; then
+  exit 0
+fi
+exec chromium \
+  --user-data-dir="$HOME/.chromium/claude" \
+  --password-store=basic \
+  --no-default-browser-check \
+  --no-first-run \
+  --remote-debugging-address=127.0.0.1 \
+  --remote-debugging-port="$PORT" \
+  "$@"
