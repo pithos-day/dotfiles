@@ -18,7 +18,7 @@
     },
     "group/right-cap": {
         "orientation": "horizontal",
-        "modules": ["custom/progctl", "tray", "custom/stamina", "custom/weather", "custom/notification", "network", "cpu", "memory", "custom/gpu"]
+        "modules": ["custom/progctl", "tray", "custom/stamina", "custom/weather", "custom/notification", "network", "cpu", "memory", "custom/gpu", "battery"]
     },
 
     "niri/workspaces": {
@@ -102,6 +102,23 @@
         "align": 0,
         "interval": 30,
         "format": " {}%"
+    },
+
+    // バッテリーのない PC では waybar がモジュールごと表示しない。
+    // 残り 30% 以下で黄、15% 以下で赤。クリックで残り時間の表示に切り替える
+    "battery": {
+        "align": 0,
+        "interval": 30,
+        "states": {
+            "warning": 30,
+            "critical": 15
+        },
+        "format": "{icon} {capacity}%",
+        "format-charging": " {capacity}%",
+        "format-plugged": " {capacity}%",
+        "format-alt": "{icon} {time}",
+        "format-icons": ["", "", "", "", ""],
+        "tooltip-format": "{timeTo}\n{power:.1f} W"
     },
 
     "custom/weather": {

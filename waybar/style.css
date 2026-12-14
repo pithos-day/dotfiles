@@ -10,6 +10,7 @@
 @define-color purple #bf68d9;
 @define-color cyan  #48b0bd;
 @define-color red   #e55561;
+@define-color yellow #efbd5d;
 
 * {
     font-family: "Symbols Nerd Font", "Gen Interface JP", "UDEV Gothic 35NF";
@@ -121,7 +122,8 @@ window#waybar.empty #window {
 #network,
 #cpu,
 #custom-gpu,
-#memory {
+#memory,
+#battery {
     padding: 0 7px;
 }
 
@@ -130,7 +132,8 @@ window#waybar.empty #window {
 #custom-weather,
 #cpu,
 #custom-gpu,
-#memory {
+#memory,
+#battery {
     font-family: "Symbols Nerd Font", "UDEV Gothic 35NF", "Gen Interface JP";
 }
 
@@ -145,11 +148,16 @@ window#waybar.empty #window {
    そのときだけ少し広がる */
 #cpu,
 #memory,
-#custom-gpu     { min-width: 44px; }  /* 99% */
+#custom-gpu,
+#battery        { min-width: 44px; }  /* 99% */
 #custom-stamina { min-width: 40px; }  /* 300 */
 #custom-weather { min-width: 60px; }  /* -12° */
 #custom-progctl { min-width: 26px; }  /* 9 */
 #clock.date     { min-width: 52px; }  /* May 28 */
+
+/* バッテリー: 残りが少ないときだけ色を付ける */
+#battery.warning:not(.charging)  { color: @yellow; }
+#battery.critical:not(.charging) { color: @red; }
 
 #tray menu {
     background-color: @bg_d;
