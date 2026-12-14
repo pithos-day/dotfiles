@@ -27,6 +27,7 @@ link_file "progctl" "$HOME/.config"
 link_file "eww" "$HOME/.config"
 link_file "gtklock" "$HOME/.config"
 link_file "tofi" "$HOME/.config"
+link_file "niri" "$HOME/.config"
 
 mkdir -p "$HOME/.local/bin"
 link_file "bin/powermenu" "$HOME/.local/bin"

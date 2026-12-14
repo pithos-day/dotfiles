@@ -3,3 +3,6 @@ Thunar/accels.scm
 
 # Thunar が uca.xml を書き換えるときに作るバックアップ
 Thunar/uca.xml.bak
+
+# niri の環境ごとの設定
+niri/local.kdl
