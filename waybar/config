@@ -84,7 +84,7 @@
     "cpu": {
         "align": 0,
         "interval": 30,
-        "format": "<span foreground='#8ebd6b'></span> {usage}%"
+        "format": " {usage}%"
     },
 
     // NVIDIA と AMD に対応。使用率を読めないマシンではモジュールごと表示しない。
@@ -94,14 +94,14 @@
         "interval": 30,
         "exec": "~/.config/waybar/scripts/gpu-usage",
         "return-type": "json",
-        "format": "<span foreground='#bf68d9'>󰢮</span> {}%",
+        "format": "󰢮 {}%",
         "tooltip": true
     },
 
     "memory": {
         "align": 0,
         "interval": 30,
-        "format": "<span foreground='#cc9057'></span> {}%"
+        "format": " {}%"
     },
 
     "custom/weather": {
