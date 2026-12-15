@@ -2,8 +2,10 @@
 # tofi で電源メニューを出す
 #
 # 電源操作はパスワードなしの sudo で実行する。事前に手動で次を設定しておく:
-#   sudo visudo -f /etc/sudoers.d/power
+#   sudo visudo -f /etc/sudoers.d/zz-power
 #   %wheel ALL=(root) NOPASSWD: /usr/bin/poweroff, /usr/bin/reboot, /usr/bin/zzz -Z
+# sudoers.d は名前順に読まれ、後のルールが優先される。%wheel ALL=(ALL:ALL) ALL を書いた
+# wheel より後に読まれるよう、ファイル名を zz- で始める
 
 choice=$(printf "Shutdown\nReboot\nHibernate\nLock\nLogout" | tofi --prompt-text "system: ")
 
