@@ -5,6 +5,8 @@ vim.opt.expandtab = true
 vim.opt.softtabstop = 2
 vim.opt.number = true
 vim.opt.relativenumber = false
+-- 上から順に試して、エラーなく読めたエンコーディングで開く（euc-jp は cp932 より判定が厳しいので先）
+vim.opt.fileencodings = { "ucs-bom", "utf-8", "euc-jp", "cp932", "latin1" }
 
 vim.opt.complete = "o"
 vim.opt.pumheight = 10
