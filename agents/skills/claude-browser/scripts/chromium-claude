@@ -1,15 +1,152 @@
 #!/bin/sh
-# Claude がブラウザ操作に使う専用 Chromium プロファイルを起動する。
-# 既に起動していれば何もしない（user-data-dir は同時に 1 プロセスしか使えない）。
+# Claude がブラウザ操作に使う専用 Chromium プロファイルを、画面に出さずに起動する。
+# ヘッドレスの Cage（Wayland コンポジタ）の中で通常の Chromium を動かすので、
+# ページ側からは画面に表示されているように見える。
+#
+#   chromium-claude          非表示で起動する（起動済みなら何もしない）
+#   chromium-claude --show   実画面のウィンドウに映す（未起動なら起動する）
+#   chromium-claude --hide   映しているウィンドウを閉じる（Chromium は動き続ける）
+#
+# 必要なもの: cage wayvnc wlr-randr tigervnc wl-clipboard（niri と jq があれば表示時に幅を広げる）
+set -eu
+
 PORT=9444
-if curl -fs "http://127.0.0.1:$PORT/json/version" >/dev/null 2>&1; then
-  exit 0
-fi
-exec chromium \
-  --user-data-dir="$HOME/.chromium/claude" \
-  --password-store=basic \
-  --no-default-browser-check \
-  --no-first-run \
-  --remote-debugging-address=127.0.0.1 \
-  --remote-debugging-port="$PORT" \
-  "$@"
+MODE=1920x1080@60
+KEYBOARD=jp
+RUN="${XDG_RUNTIME_DIR:?}/claude-browser"
+VNC="$RUN/vnc.sock"
+SELF=$(readlink -f "$0")
+
+is_running() {
+  curl -fs -m 2 "http://127.0.0.1:$PORT/json/version" >/dev/null 2>&1
+}
+
+is_shown() {
+  pgrep -f "^vncviewer .*$VNC" >/dev/null
+}
+
+# 条件が成り立つまで最大 15 秒待つ
+wait_for() {
+  i=0
+  until "$@"; do
+    i=$((i + 1))
+    [ "$i" -lt 150 ] || return 1
+    sleep 0.1
+  done
+}
+
+set_mode() {
+  wlr-randr --output HEADLESS-1 --custom-mode "$MODE"
+}
+
+# 実画面に使っている GPU。ページから見える GPU 名を普段の Chromium とそろえる
+primary_gpu() {
+  for node in /sys/class/drm/renderD*; do
+    if [ "$(cat "$node/device/boot_vga" 2>/dev/null)" = 1 ]; then
+      echo "/dev/dri/${node##*/}"
+      return
+    fi
+  done
+}
+
+start() {
+  is_running && return 0
+  rm -f "$RUN/display"
+  gpu=$(primary_gpu)
+  # 9>&- : ロックを常駐プロセスに引き継がない
+  env WLR_BACKENDS=headless ${gpu:+WLR_RENDER_DRM_DEVICE="$gpu"} \
+    setsid -f cage -- "$SELF" --inside >"$RUN/cage.log" 2>&1 </dev/null 9>&-
+  wait_for is_running || {
+    echo "Chromium を起動できませんでした: $RUN/cage.log" >&2
+    exit 1
+  }
+}
+
+show() {
+  is_shown && return 0
+  [ -s "$RUN/display" ] || {
+    echo "この Chromium は Cage の外で起動しているため、--show は使えません" >&2
+    exit 1
+  }
+  setsid -f "$SELF" --viewer >"$RUN/viewer.log" 2>&1 </dev/null 9>&-
+  wait_for is_shown || {
+    echo "ビューアを開けませんでした: $RUN/viewer.log" >&2
+    exit 1
+  }
+}
+
+# Cage の中で実行される。Chromium が終わると Cage も終わる
+inside() {
+  printf '%s\n' "$WAYLAND_DISPLAY" >"$RUN/display"
+  set_mode
+  unset DISPLAY WLR_BACKENDS WLR_RENDER_DRM_DEVICE
+  exec chromium \
+    --ozone-platform=wayland \
+    --user-data-dir="$HOME/.chromium/claude" \
+    --password-store=basic \
+    --no-default-browser-check \
+    --no-first-run \
+    --remote-debugging-address=127.0.0.1 \
+    --remote-debugging-port="$PORT"
+}
+
+viewer_window() {
+  niri msg -j windows | jq -e '.[] | select(.title == "WayVNC - TigerVNC") | .id'
+}
+
+# ビューアが閉じられるまで、Cage の画面・入力・クリップボードを中継する
+viewer() {
+  cage_display=$(cat "$RUN/display")
+  rm -f "$VNC"
+  # TCP ポートは開けず、本人しか入れないディレクトリの Unix ソケットで待ち受ける
+  WAYLAND_DISPLAY=$cage_display wayvnc -C /dev/null -S "$RUN/wayvncctl.sock" \
+    -k "$KEYBOARD" --unix-socket "$VNC" &
+  vnc=$!
+  wait_for test -S "$VNC"
+
+  vncviewer -SecurityTypes=None -AutoSelect=0 -FullColor=1 -PreferredEncoding=ZRLE \
+    -SendClipboard=0 -AcceptClipboard=0 -ReconnectOnError=0 -AlertOnFatalError=0 "$VNC" &
+  window=$!
+
+  # 開いた後に幅を変えると、中の画面サイズもウィンドウに合う
+  if command -v niri >/dev/null && wait_for viewer_window >/dev/null; then
+    sleep 0.5
+    niri msg action set-window-width --id "$(viewer_window | head -n 1)" 100% || true
+  fi
+
+  # Cage は VNC のクリップボードに対応していないので、実画面側のコピーを wl-copy で渡す
+  wl-paste --type text --watch env WAYLAND_DISPLAY="$cage_display" wl-copy &
+  clipboard=$!
+
+  wait "$window" || true
+  kill "$clipboard" "$vnc" 2>/dev/null || true
+  # 渡したパスワードなどを Cage 側に残さない
+  for pid in $(pgrep -x wl-copy); do
+    if tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | grep -qx "WAYLAND_DISPLAY=$cage_display"; then
+      kill "$pid" 2>/dev/null || true
+    fi
+  done
+  wait "$vnc" 2>/dev/null || true
+  rm -f "$VNC"
+  WAYLAND_DISPLAY=$cage_display set_mode || true
+}
+
+mkdir -p -m 700 "$RUN"
+
+case "${1:-}" in
+  --inside) inside ;;
+  --viewer) viewer ;;
+  --hide)
+    pkill -f "^vncviewer .*$VNC" || true
+    ;;
+  --show | '')
+    exec 9>"$RUN/lock"
+    flock 9
+    start
+    [ -z "${1:-}" ] || show
+    ;;
+  *)
+    echo "使い方: chromium-claude [--show | --hide]" >&2
+    exit 2
+    ;;
+esac
