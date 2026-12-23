@@ -18,7 +18,7 @@
     },
     "group/right-cap": {
         "orientation": "horizontal",
-        "modules": ["custom/progctl", "tray", "custom/stamina", "custom/weather", "custom/notification", "network", "cpu", "memory", "custom/gpu", "battery"]
+        "modules": ["custom/claude-browser", "custom/progctl", "tray", "custom/stamina", "custom/weather", "custom/notification", "network", "cpu", "memory", "custom/gpu", "battery"]
     },
 
     "niri/workspaces": {
@@ -139,6 +139,18 @@
         "return-type": "json",
         "on-click": "apcheck refresh --signal 8",
         "signal": 8
+    },
+
+    // Claude 専用ブラウザ（claude-browser スキル）。動いている間だけ出し、実画面に表示中は色を変える。
+    // 左クリックで表示と非表示を切り替え、右クリックで終了する
+    "custom/claude-browser": {
+        "exec": "~/.config/waybar/scripts/claude-browser",
+        "return-type": "json",
+        "interval": 5,
+        "signal": 10,
+        "tooltip": true,
+        "on-click": "~/.claude/skills/claude-browser/scripts/chromium-claude --toggle",
+        "on-click-right": "~/.claude/skills/claude-browser/scripts/chromium-claude --quit"
     },
 
     // progctl の作業。アイコンの色で状態、数字で件数を出す。eww のポップアップと重なるのでツールチップは出さない。

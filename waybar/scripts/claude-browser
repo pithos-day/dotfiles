@@ -1,0 +1,28 @@
+#!/bin/sh
+# waybar の custom/claude-browser 用に、Claude 専用ブラウザの状態を JSON で出力する。
+#   class:   hidden（裏で動作中）/ shown（実画面に表示中）。色は style.css で付ける
+#   tooltip: 状態、開いているページの題名、クリックの操作
+# 止まっているときは何も出力しないので、waybar はモジュールを表示しない。
+# chromium-claude が状態を変えるたびに、SIGRTMIN+10 で再描画させる。
+
+browser=~/.claude/skills/claude-browser/scripts/chromium-claude
+[ -x "$browser" ] || exit 0
+
+"$browser" --status | jq -Rsc '
+    def escape: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
+    def shorten: if length > 50 then .[:50] + "…" else . end;
+    rtrimstr("\n") | split("\n")
+    | .[0] as $state | .[1:] as $pages
+    | select($state != "stopped")
+    | {
+        text: "\udb81\udd9f",
+        class: $state,
+        tooltip: (
+            [if $state == "shown" then "Claude のブラウザ: 画面に表示中" else "Claude のブラウザ: 裏で動作中" end]
+            + ($pages[:8] | map("・" + (shorten | escape)))
+            + (if ($pages | length) > 8 then ["ほか \(($pages | length) - 8) ページ"] else [] end)
+            + ["", (if $state == "shown" then "左クリック: 非表示にする" else "左クリック: 画面に表示する" end), "右クリック: 終了する"]
+            | join("\n")
+        )
+      }
+'

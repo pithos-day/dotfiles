@@ -114,6 +114,7 @@ window#waybar.empty #window {
 }
 
 /* ---- 右側 ---- */
+#custom-claude-browser,
 #custom-progctl,
 #tray,
 #custom-stamina,
@@ -127,6 +128,7 @@ window#waybar.empty #window {
     padding: 0 7px;
 }
 
+#custom-claude-browser,
 #custom-progctl,
 #custom-stamina,
 #custom-weather,
@@ -136,6 +138,10 @@ window#waybar.empty #window {
 #battery {
     font-family: "Symbols Nerd Font", "UDEV Gothic 35NF", "Gen Interface JP";
 }
+
+/* Claude 専用ブラウザ: 裏で動作中は青、実画面に表示中は黄 */
+#custom-claude-browser.hidden { color: @blue; }
+#custom-claude-browser.shown  { color: @yellow; }
 
 /* progctl: 件数の桁が変わっても幅がずれにくいよう、数字を等幅にする */
 #custom-progctl {

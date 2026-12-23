@@ -6,8 +6,11 @@
 #   chromium-claude          非表示で起動する（起動済みなら何もしない）
 #   chromium-claude --show   実画面のウィンドウに映す（未起動なら起動する）
 #   chromium-claude --hide   映しているウィンドウを閉じる（Chromium は動き続ける）
+#   chromium-claude --toggle 表示と非表示を切り替える
+#   chromium-claude --quit   Chromium を終了する
+#   chromium-claude --status 1 行目に stopped / hidden / shown、2 行目以降に開いているページの題名を出す
 #
-# 必要なもの: cage wayvnc wlr-randr tigervnc wl-clipboard（niri と jq があれば表示時に幅を広げる）
+# 必要なもの: cage wayvnc wlr-randr tigervnc wl-clipboard jq
 set -eu
 
 PORT=9444
@@ -35,6 +38,11 @@ wait_for() {
   done
 }
 
+# waybar の custom/claude-browser（signal 10）を再描画させる
+notify() {
+  pkill -RTMIN+10 -x waybar || true
+}
+
 set_mode() {
   wlr-randr --output HEADLESS-1 --custom-mode "$MODE"
 }
@@ -60,6 +68,7 @@ start() {
     echo "Chromium を起動できませんでした: $RUN/cage.log" >&2
     exit 1
   }
+  notify
 }
 
 show() {
@@ -73,6 +82,35 @@ show() {
     echo "ビューアを開けませんでした: $RUN/viewer.log" >&2
     exit 1
   }
+  notify
+}
+
+hide() {
+  pkill -f "^vncviewer .*$VNC" || true
+}
+
+is_stopped() {
+  ! is_running
+}
+
+quit() {
+  is_running || return 0
+  # 最も古いプロセスが Chromium の本体。SIGTERM なら Cookie などを保存してから終わる
+  pkill -o -f "^[^ ]*/chromium .*--user-data-dir=$HOME/.chromium/claude( |\$)"
+  wait_for is_stopped || {
+    echo "Chromium を終了できませんでした" >&2
+    exit 1
+  }
+  notify
+}
+
+status() {
+  pages=$(curl -fs -m 2 "http://127.0.0.1:$PORT/json/list") || {
+    echo stopped
+    return
+  }
+  if is_shown; then echo shown; else echo hidden; fi
+  printf '%s' "$pages" | jq -r '.[] | select(.type == "page") | .title | gsub("[\\n\\r]"; " ")'
 }
 
 # Cage の中で実行される。Chromium が終わると Cage も終わる
@@ -91,7 +129,23 @@ inside() {
 }
 
 viewer_window() {
-  niri msg -j windows | jq -e '.[] | select(.title == "WayVNC - TigerVNC") | .id'
+  niri msg -j windows |
+    jq -e 'first(.[] | select(.app_id == "Vncviewer" and .title == "WayVNC - TigerVNC")) | .id'
+}
+
+# 中の画面サイズをウィンドウに合わせる。ビューアは開いた後に大きさが変わったときしか合わせないので、
+# 高さを 1px だけ変えて戻す。横幅いっぱいで開くのは niri の window-rule（config.kdl）による
+fit_to_window() {
+  command -v niri >/dev/null && wait_for viewer_window >/dev/null || return 0
+  id=$(viewer_window)
+  for _ in 1 2 3 4 5; do
+    niri msg action set-window-height --id "$id" -- -1
+    sleep 0.1
+    niri msg action reset-window-height --id "$id"
+    sleep 0.2
+    # 起動時のサイズから変わっていれば、合わせ終わっている
+    WAYLAND_DISPLAY=$1 wlr-randr | grep -q "${MODE%@*} px.*current" || return 0
+  done
 }
 
 # ビューアが閉じられるまで、Cage の画面・入力・クリップボードを中継する
@@ -108,11 +162,7 @@ viewer() {
     -SendClipboard=0 -AcceptClipboard=0 -ReconnectOnError=0 -AlertOnFatalError=0 "$VNC" &
   window=$!
 
-  # 開いた後に幅を変えると、中の画面サイズもウィンドウに合う
-  if command -v niri >/dev/null && wait_for viewer_window >/dev/null; then
-    sleep 0.5
-    niri msg action set-window-width --id "$(viewer_window | head -n 1)" 100% || true
-  fi
+  fit_to_window "$cage_display" || true
 
   # Cage は VNC のクリップボードに対応していないので、実画面側のコピーを wl-copy で渡す
   wl-paste --type text --watch env WAYLAND_DISPLAY="$cage_display" wl-copy &
@@ -129,6 +179,7 @@ viewer() {
   wait "$vnc" 2>/dev/null || true
   rm -f "$VNC"
   WAYLAND_DISPLAY=$cage_display set_mode || true
+  notify
 }
 
 mkdir -p -m 700 "$RUN"
@@ -136,9 +187,10 @@ mkdir -p -m 700 "$RUN"
 case "${1:-}" in
   --inside) inside ;;
   --viewer) viewer ;;
-  --hide)
-    pkill -f "^vncviewer .*$VNC" || true
-    ;;
+  --hide) hide ;;
+  --toggle) if is_shown; then hide; else exec "$SELF" --show; fi ;;
+  --quit) quit ;;
+  --status) status ;;
   --show | '')
     exec 9>"$RUN/lock"
     flock 9
@@ -146,7 +198,7 @@ case "${1:-}" in
     [ -z "${1:-}" ] || show
     ;;
   *)
-    echo "使い方: chromium-claude [--show | --hide]" >&2
+    echo "使い方: chromium-claude [--show | --hide | --toggle | --quit | --status]" >&2
     exit 2
     ;;
 esac
