@@ -18,6 +18,8 @@ MODE=1920x1080@60
 KEYBOARD=jp
 RUN="${XDG_RUNTIME_DIR:?}/claude-browser"
 VNC="$RUN/vnc.sock"
+# 前回合わせた「ウィンドウの大きさ 中の画面サイズ」（例: 1888x1000 1888x975）
+FIT="${XDG_STATE_HOME:-$HOME/.local/state}/claude-browser/fit"
 SELF=$(readlink -f "$0")
 
 is_running() {
@@ -44,7 +46,11 @@ notify() {
 }
 
 set_mode() {
-  wlr-randr --output HEADLESS-1 --custom-mode "$MODE"
+  wlr-randr --output HEADLESS-1 --custom-mode "${1:-$MODE}"
+}
+
+current_size() {
+  wlr-randr --output HEADLESS-1 | awk '/current/ { print $1 }'
 }
 
 # 実画面に使っている GPU。ページから見える GPU 名を普段の Chromium とそろえる
@@ -128,23 +134,35 @@ inside() {
     --remote-debugging-port="$PORT"
 }
 
+# niri 上のビューアの「id 大きさ」（例: 47 1888x1000）。開いていなければ失敗する
 viewer_window() {
   niri msg -j windows |
-    jq -e 'first(.[] | select(.app_id == "Vncviewer" and .title == "WayVNC - TigerVNC")) | .id'
+    jq -er 'first(.[] | select(.app_id == "Vncviewer" and .title == "WayVNC - TigerVNC"))
+      | "\(.id) \(.layout.window_size | join("x"))"'
 }
 
-# 中の画面サイズをウィンドウに合わせる。ビューアは開いた後に大きさが変わったときしか合わせないので、
-# 高さを 1px だけ変えて戻す。横幅いっぱいで開くのは niri の window-rule（config.kdl）による
+# 中の画面サイズをウィンドウに合わせる。横幅いっぱいで開くのは niri の window-rule（config.kdl）による。
+# 開いた後に合わせるとビューアが一瞬白く点滅するので、普段は前回のサイズを開く前に設定しておき、
+# ウィンドウの大きさが前回と違うときだけここで合わせ直す
 fit_to_window() {
   command -v niri >/dev/null && wait_for viewer_window >/dev/null || return 0
-  id=$(viewer_window)
+  window_info=$(viewer_window)
+  id=${window_info% *} size=${window_info#* }
+  [ "$size" != "$(cut -d ' ' -f 1 "$FIT" 2>/dev/null)" ] || return 0
+  export WAYLAND_DISPLAY="$1"
   for _ in 1 2 3 4 5; do
+    # ビューアは大きさが変わったときしか中を合わせないので、高さを 1px だけ変えて戻す
+    before=$(current_size)
     niri msg action set-window-height --id "$id" -- -1
-    sleep 0.1
+    sleep 0.2
+    during=$(current_size)
     niri msg action reset-window-height --id "$id"
     sleep 0.2
-    # 起動時のサイズから変わっていれば、合わせ終わっている
-    WAYLAND_DISPLAY=$1 wlr-randr | grep -q "${MODE%@*} px.*current" || return 0
+    if [ "$before" != "$during" ]; then
+      mkdir -p "${FIT%/*}"
+      echo "$size $(current_size)" >"$FIT"
+      return
+    fi
   done
 }
 
@@ -152,6 +170,9 @@ fit_to_window() {
 viewer() {
   cage_display=$(cat "$RUN/display")
   rm -f "$VNC"
+  if [ -s "$FIT" ]; then
+    WAYLAND_DISPLAY=$cage_display set_mode "$(cut -d ' ' -f 2 "$FIT")@${MODE#*@}" || true
+  fi
   # TCP ポートは開けず、本人しか入れないディレクトリの Unix ソケットで待ち受ける
   WAYLAND_DISPLAY=$cage_display wayvnc -C /dev/null -S "$RUN/wayvncctl.sock" \
     -k "$KEYBOARD" --unix-socket "$VNC" &
@@ -162,7 +183,7 @@ viewer() {
     -SendClipboard=0 -AcceptClipboard=0 -ReconnectOnError=0 -AlertOnFatalError=0 "$VNC" &
   window=$!
 
-  fit_to_window "$cage_display" || true
+  (fit_to_window "$cage_display") || true
 
   # Cage は VNC のクリップボードに対応していないので、実画面側のコピーを wl-copy で渡す
   wl-paste --type text --watch env WAYLAND_DISPLAY="$cage_display" wl-copy &
